@@ -122,6 +122,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
     const cloned = new NectAction([...this.middlewares], this.handler);
     cloned.opt = { ...this.opt };
     cloned.validator = [...this.validator];
+    cloned._recover = this._recover;
     return cloned;
   }
 
