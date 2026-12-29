@@ -5,8 +5,11 @@ import { AnyRouterResponse, AppRouterResponse, CORSOpt, PagesRouterResponse } fr
 import { NextRequest, NextResponse } from "next/server";
 import { NextApiHandler } from "next";
 
+// Defines ────────────────────────────────────────────────────────────────────
+
 export type SupportedRouter = "app" | "pages";
-export type IsAppRouter<T extends SupportedRouter> = T extends "app" ? true : false;
+
+// Contexts ────────────────────────────────────────────────────────────────────
 
 export type HandlerContext<P extends Payload> = PagesHandlerContext<P> & {
   appContext?: Record<string, any>;
@@ -27,6 +30,8 @@ export type AppMiddlewareContext<P extends Payload> = AppHandlerContext<P> & {
   next: Next;
 };
 
+// Handlers ────────────────────────────────────────────────────────────────────
+
 export type Handler<P extends Payload = Payload> = (
   req: NectRequest<RawPayload<P>["body"]>,
   res: NectResponse,
@@ -42,6 +47,8 @@ export type AppHandler<P extends Payload = Payload> = (
   res: NectResponse,
   ctx: HandlerContext<P>,
 ) => PromiseOrValue<AppRouterResponse>;
+
+// Middlewares ────────────────────────────────────────────────────────────────────
 
 export type Next = () => PromiseOrValue<AnyRouterResponse>;
 export type Middleware<P extends Payload = Payload> = (
@@ -60,9 +67,18 @@ export type AppMiddleware<P extends Payload = Payload> = (
   ctx: AppMiddlewareContext<P>,
 ) => PromiseOrValue<AppRouterResponse>;
 
+// Funcs ────────────────────────────────────────────────────────────────────
+
 export type Recover = (error: unknown, req: NectRequest, res: NectResponse) => PromiseOrValue<AnyRouterResponse>;
 export type PageRecover = (error: unknown, req: NectRequest, res: NectResponse) => PromiseOrValue<PagesRouterResponse>;
 export type AppRecover = (error: unknown, req: NectRequest, res: NectResponse) => PromiseOrValue<AppRouterResponse>;
+
+// Next ────────────────────────────────────────────────────────────────────
+
+export type NextAppApiHandler = (req: NextRequest, context: Record<string, any>) => PromiseOrValue<NextResponse>;
+export type NextPagesApiHandler = NextApiHandler;
+
+// Other ────────────────────────────────────────────────────────────────────
 
 export type Route = {
   handler: Handler;
@@ -73,6 +89,7 @@ export type Route = {
 /** METHOD: route */
 export type Routes = Record<Uppercase<string>, Route>;
 
+/** Zod schemas used to validate a request. */
 export type Payload = {
   body?: ZodType;
   query?: ZodObject;
@@ -87,14 +104,14 @@ export type ValidatedPayload<T extends Payload> = {
 };
 
 export type Options = {
+  /** Includes debug info in error responses. */
   debugMode?: boolean;
+  /** Maps error codes to HTTP statuses, used when `fail()` gets no status. */
   statusMap?: { code: string[]; status: number }[];
 };
 export type CreateRouterOptions = Options & {
+  /** `true` reflects any origin. Don't combine it with `allowCredentials`. */
   cors?: CORSOpt;
 };
 
-// ------
-
-export type NextAppApiHandler = (req: NextRequest, context: Record<string, any>) => PromiseOrValue<NextResponse>;
-export type NextPagesApiHandler = NextApiHandler;
+export type IsAppRouter<T extends SupportedRouter> = T extends "app" ? true : false;

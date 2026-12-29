@@ -30,14 +30,21 @@ import { NectError } from "../error";
 import { NextResponse } from "next/server";
 import { PromiseOrValue } from "../shared.type";
 
+// helper for arg in method inserts
 type RouterHandlers<R extends SupportedRouter, P extends Payload> =
   IsAppRouter<R> extends true
     ? [...middleware: AppMiddleware<P>[], handler: AppHandler<P>]
     : [...middleware: PagesMiddleware<P>[], handler: PagesHandler<P>];
 
+/** Router for a single route file. Each method can only be registered once. */
 export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
   private readonly ALL_METHOD = "ALL" as const;
 
+  /**
+   * Creates a new NectRoute instance.
+   *
+   * @default options.debugMode = process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test"
+   */
   constructor(
     private _routerType: R,
     private _routes: Routes = {},
@@ -67,10 +74,12 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
     return this;
   }
 
+  /** Sets Zod schemas for the next route. Returns a new builder that shares the same routes. */
   validate<_P extends Payload>(payload: _P) {
     return new NectRoute(this._routerType, this._routes, payload, this._middlewares, this._options, this._cors, this._recover);
   }
 
+  /** Adds middlewares. Only affects routes registered after this call. */
   use(...middlewares: Middleware<P>[]) {
     this._middlewares.push(...(middlewares as Middleware[]));
   }
@@ -99,10 +108,17 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
     return this.route("OPTIONS", ...handlers);
   }
 
+  /** Handles any method without its own route. */
   all(...handlers: RouterHandlers<R, P>) {
     return this.route(this.ALL_METHOD, ...handlers);
   }
 
+  /**
+   * Registers a custom method. Last argument is the handler, the rest are middlewares.
+   * Returns the App Router handler. For Pages Router, export default `page()` instead.
+   *
+   * @throws {NectError} If the method is already registered
+   */
   route(method: Uppercase<string>, ...handlers: RouterHandlers<R, P>) {
     if (this._routes[method]) throw new NectError(`Method ${method} already inserted`);
     this._routes[method] = {
@@ -113,6 +129,7 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
     return this.app();
   }
 
+  /** Returns the Pages Router handler, meant for `export default`. */
   page(): NextPagesApiHandler {
     return async (_req, _res) => {
       const req = nectRequest(_req);
@@ -264,6 +281,28 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
   }
 }
 
+/**
+ * Creates a router for App Router.
+ *
+ * Export `OPTIONS` so CORS preflight reaches the router:
+ * - Without `.options()`: export any method handler as `OPTIONS`.
+ *   Preflight gets an automatic 204 and skips middlewares.
+ * - With `.options()`: register it before `.use()`, so middlewares
+ *   (e.g. auth) don't run on preflight.
+ *
+ * @example
+ * const router = createAppRouter({ cors: true });
+ * export const GET = router.get((req, res, { reply }) => reply.success("pong").ok());
+ * export const OPTIONS = GET;
+ *
+ * @example
+ * // custom preflight handler
+ * const router = createAppRouter({ cors: true });
+ * export const OPTIONS = router.options((req, res) => res.noContent());
+ * 
+ * router.use(auth);
+ * export const GET = router.get((req, res, { reply }) => reply.success("pong").ok());
+ */
 export const createAppRouter = ({ cors, ...options }: CreateRouterOptions = {}) => {
   const router = new NectRoute("app");
 
@@ -273,6 +312,14 @@ export const createAppRouter = ({ cors, ...options }: CreateRouterOptions = {}) 
   return router;
 };
 
+/**
+ * Creates a router for Pages Router.
+ *
+ * @example
+ * const router = createPagesRouter();
+ * router.get((req, res, { reply }) => reply.success("pong").ok());
+ * export default router.page();
+ */
 export const createPagesRouter = ({ cors, ...options }: CreateRouterOptions = {}) => {
   const router = new NectRoute("pages");
 
