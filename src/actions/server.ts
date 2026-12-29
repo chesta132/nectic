@@ -196,6 +196,7 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
    * Multiple `.use()` calls stack in order — the first registered runs first.
    * Returns a new cloned instance with the middleware appended.
    *
+   * @template FullR Do not input this generic
    * @returns A new `NectAction` instance with the middleware added
    *
    * @example
@@ -211,13 +212,18 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
    *   });
    * ```
    */
-  use<R extends PromiseOrValue<OutcomeSendResult<any>>>(
-    middleware: (ctx: ActionMiddlewareContext<Args, any>, ...args: ZodInput<Args>) => R,
-  ) {
-    type New = SuccessData<Awaited<R>>;
+  use<
+    R,
+    // type helper so it can automatically set R in inline code
+    FullR extends PromiseOrValue<OutcomeSendResult<R>> = PromiseOrValue<OutcomeSendResult<R>>,
+  >(middleware: (ctx: ActionMiddlewareContext<Args, R>, ...args: ZodInput<Args>) => FullR) {
+    type New = SuccessData<Awaited<FullR>>;
+    // prevent assert to unknown
+    type Result = IsUnknown<ReturnType> extends true ? New : ReturnType | New;
+
     const cloned = this.clone();
     cloned.middlewares.push(middleware as any);
-    return cloned as unknown as NectAction<Args, IsUnknown<ReturnType> extends true ? New : ReturnType | New>;
+    return cloned as unknown as NectAction<Args, Result>;
   }
 
   /**
@@ -229,6 +235,7 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
    * The handler receives `ActionContext` (without `next`) and the raw action arguments.
    * It must return a result from `outcome.ok()`, `outcome.fail()`, or `outcome.respond()`.
    *
+   * @template FullR Do not input this generic
    * @returns A bound async function `(...args) => Promise<OutcomeSendResult<NewReturnType>>`
    *
    * @example
@@ -241,10 +248,14 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
    *   });
    * ```
    */
-  handle<R extends PromiseOrValue<OutcomeSendResult<any>>, RawArgs extends ZodInput<Args> = ZodInput<Args>>(
-    handler: (ctx: ActionContext<Args, any>, ...args: RawArgs) => R,
-  ) {
-    type New = SuccessData<Awaited<R>>;
+  handle<
+    R,
+    RawArgs extends ZodInput<Args> = ZodInput<Args>,
+    // type helper so it can automatically set R in inline code
+    /** Do not input this generic */
+    FullR extends PromiseOrValue<OutcomeSendResult<R>> = PromiseOrValue<OutcomeSendResult<R>>,
+  >(handler: (ctx: ActionContext<Args, R>, ...args: RawArgs) => FullR) {
+    type New = SuccessData<Awaited<FullR>>;
     // prevent assert to unknown
     type Result = IsUnknown<ReturnType> extends true ? New : ReturnType | New;
     // no schema: the handler's annotations type the args, otherwise the schema does

@@ -53,7 +53,10 @@ export type ActionContext<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Retu
  * Context passed to middleware — extends `ActionContext` with a `next()` function
  * to advance to the next middleware or the final handler.
  */
-export type ActionMiddlewareContext<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, ReturnType = unknown> = ActionContext<Args, ReturnType> & {
+export type ActionMiddlewareContext<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, ReturnType = unknown> = ActionContext<
+  Args,
+  ReturnType
+> & {
   /**
    * Calls the next middleware in the chain, or the final handler if no more middleware remain.
    * Must be awaited to ensure the chain executes correctly.
@@ -74,7 +77,8 @@ export type ActionMiddlewareContext<Args extends ZodTuple = ZodTuple<[], ZodUnkn
  * The `next()` function used inside middleware to advance the execution chain.
  * Can return synchronously or as a Promise.
  */
-export type NextFunc = () => PromiseOrValue<any>;
+// never means this func doesn't bother original type
+export type NextFunc = () => PromiseOrValue<OutcomeSendResult<never>>;
 
 /**
  * Signature for an action middleware function.
@@ -115,10 +119,7 @@ export type ActionFunc<
   Args extends ZodTuple = ZodTuple<[], ZodUnknown>,
   ReturnType = unknown,
   RawArgs extends ZodInput<Args> = ZodInput<Args>,
-> = (
-  ctx: ActionContext<Args, ReturnType>,
-  ...args: RawArgs
-) => PromiseOrValue<OutcomeSendResult<ReturnType>>;
+> = (ctx: ActionContext<Args, ReturnType>, ...args: RawArgs) => PromiseOrValue<OutcomeSendResult<ReturnType>>;
 
 /**
  * Configuration options for a `NectAction` instance.
@@ -178,5 +179,5 @@ export type CreateNectActionOption = {
   debugMode?: boolean;
 };
 
-/** Success data of whatever a handler or middleware returns. `any` (from `next()`) adds nothing. */
+/** Success data of whatever a handler or middleware returns.. */
 export type SuccessData<R> = 0 extends 1 & R ? never : R extends { meta: { status: "SUCCESS" }; data: infer D } ? D : never;
