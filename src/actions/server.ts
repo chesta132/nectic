@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { omit } from "../shared";
 import { zodErrorToReplyError } from "../validator/formatZod";
 import { Outcome } from "./outcome";
@@ -101,6 +102,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
       }
       return result;
     } catch (err) {
+      unstable_rethrow(err); // let redirect()/notFound() reach Next
       return ctx.outcome.error({ code: "UNHANDLED_ERROR", message: "Unhandled error" }).debug(err).fail();
     }
   }) as NectActionFunc<ArgsType, ReturnType>;

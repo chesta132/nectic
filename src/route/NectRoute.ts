@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import {
   AppHandler,
   AppMiddleware,
@@ -173,6 +174,7 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
       const context = this.createContext(req, res, { handler, middlewares, validated, appContext });
       return await Promise.resolve(context());
     } catch (err) {
+      unstable_rethrow(err); // let redirect()/notFound() reach Next
       const { _recover: recover } = this;
       if (recover) return recover(err, req, res);
       if (err instanceof NectError) {
