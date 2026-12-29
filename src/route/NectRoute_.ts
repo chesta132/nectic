@@ -21,7 +21,7 @@ import {
   ValidatedPayload,
 } from "./types_";
 import { createReply, NectRequest, nectResponse, NectResponse } from "../server";
-import { CORSOpt } from "./types";
+import { CORSObjOpt, CORSOpt } from "./types";
 import { setCors } from "./helper";
 import { zodErrorToReplyError } from "../validator/formatZod";
 import { isNextRequest, nectRequest } from "../server/NectRequest";
@@ -197,31 +197,28 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
 
   private async handleCORS(req: NectRequest, res: NectResponse) {
     const { _cors: cors } = this;
-    if (cors) {
-      const availableMethods = Object.keys(this._routes).filter((method) => method !== this.ALL_METHOD);
-      switch (typeof cors) {
-        case "function":
-          const result = await cors(req.headers.origin);
-          if (result) setCors(req, res, { availableMethods, ...(result === true ? {} : result) });
-          else setCors(req, res, { availableMethods, origin: "null" });
-          break;
-        case "string":
-          setCors(req, res, { availableMethods, origin: cors });
-          break;
-        case "boolean": // true
-          setCors(req, res, { availableMethods });
-          break;
-        case "object":
-          if (Array.isArray(cors)) {
-            setCors(req, res, { availableMethods, origin: cors.join(", ") });
-          } else {
-            setCors(req, res, { availableMethods, ...cors });
-          }
-          break;
-        default:
-          break;
-      }
-    }
+    if (!cors) return;
+
+    const requestOrigin = req.headers.origin;
+    const isStatic = typeof cors === "string" || (typeof cors === "object" && !Array.isArray(cors) && !!cors.origin);
+    if (!isStatic) res.setHeader("Vary", "Origin");
+
+    let config: CORSObjOpt = {};
+    if (typeof cors === "string") config = { origin: cors };
+    else if (Array.isArray(cors)) {
+      if (!cors.includes(requestOrigin)) return;
+      config = { origin: requestOrigin };
+    } else if (typeof cors === "function") {
+      const result = await cors(requestOrigin);
+      if (!result) return;
+      if (result !== true) config = result;
+    } else if (typeof cors === "object") config = cors;
+
+    const availableMethods = Object.keys(this._routes).filter((method) => method !== this.ALL_METHOD);
+    const requested = req.getHeader("access-control-request-method");
+    if (this._routes[this.ALL_METHOD] && requested) availableMethods.push(requested);
+
+    setCors(req, res, { availableMethods, ...config });
   }
 
   private async handleValidator(req: NectRequest, { payload, appContext }: { payload: P | undefined; appContext?: Record<string, any> }) {
