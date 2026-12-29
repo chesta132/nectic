@@ -15,12 +15,12 @@ export const flattenHandlers = <Method extends AllowedMethod, Handler extends Su
 export const setCors = (
   req: NectRequest,
   res: NectResponse,
-  { availableMethods, allowCredentials = false, origin }: { availableMethods: string[] } & CORSObjOpt,
+  { availableMethods, allowCredentials = false, origin, allowHeaders }: { availableMethods: string[] } & CORSObjOpt,
 ) => {
   const headers = {
     "Access-Control-Allow-Origin": origin || req.headers.origin || "*",
     "Access-Control-Allow-Methods": availableMethods.join(", "),
-    "Access-Control-Allow-Headers": req.nextUrl.origin,
+    "Access-Control-Allow-Headers": allowHeaders?.join(", ") ?? req.getHeader("access-control-request-headers") ?? "",
     "Access-Control-Allow-Credentials": String(allowCredentials),
   };
 

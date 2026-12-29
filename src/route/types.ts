@@ -292,6 +292,8 @@ export type CORSObjOpt = {
   allowCredentials?: boolean;
   /** Allowed `Access-Control-Allow-Origin` value */
   origin?: string;
+  /** `Access-Control-Allow-Headers` value */
+  allowHeaders?: string[];
 };
 
 /**
