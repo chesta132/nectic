@@ -1,16 +1,5 @@
 import { NectRequest, NectResponse } from "../server";
-import { AllowedMethod, CORSObjOpt, FlattenHandlers, Handlers, SupportedHandlers } from "./types";
-
-export const flattenHandlers = <Method extends AllowedMethod, Handler extends SupportedHandlers>(
-  handlers: Handlers<Method, Handler>,
-): FlattenHandlers<Handlers<Method, Handler>> => {
-  const result: any = {};
-  for (const method in handlers) {
-    const handler = handlers[method as keyof typeof handlers];
-    result[method] = Array.isArray(handler) ? handler : [handler];
-  }
-  return result;
-};
+import { CORSObjOpt } from "./types";
 
 export const setCors = (
   req: NectRequest,

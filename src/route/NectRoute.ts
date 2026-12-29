@@ -1,229 +1,272 @@
-import { NextApiRequest, NextApiResponse } from "next";
-import { AnyNextRequest, ErrorReplyType, nectRequest, NectRequest, nectResponse, NectResponse, Reply } from "../server";
-import { flattenHandlers, setCors } from "./helper";
 import {
-  AllowedMethod,
-  AnyRouterResponse,
-  AppRouterHandler,
-  AppRouterHandlers,
-  FlattenHandlers,
-  HandlerOption,
-  Handlers,
-  MergedOptions,
-  PagesRouterHandler,
-  PagesRouterHandlers,
-  RouteOptions,
-  RouteValidated,
-  SupportedHandlers,
+  AppHandler,
+  AppMiddleware,
+  CreateRouterOptions,
+  Handler,
+  HandlerContext,
+  IsAppRouter,
+  Middleware,
+  MiddlewareContext,
+  Next,
+  NextAppApiHandler,
+  NextPagesApiHandler,
+  Options,
+  PagesHandler,
+  PagesMiddleware,
+  Payload,
+  RawPayload,
+  Recover,
+  Routes,
+  SupportedRouter,
+  ValidatedPayload,
+  CORSObjOpt,
+  CORSOpt,
 } from "./types";
-import { NextRequest } from "next/server";
+import { createReply, NectRequest, nectResponse, NectResponse } from "../server";
+import { setCors } from "./helper";
 import { zodErrorToReplyError } from "../validator/formatZod";
-import { omit, record } from "../shared";
+import { isNextRequest, nectRequest } from "../server/NectRequest";
+import { omit } from "../shared";
 import { NectError } from "../error";
+import { NextResponse } from "next/server";
+import { PromiseOrValue } from "../shared.type";
 
-/** @internal Not exported. Use {@link createAppRouter} or {@link createPagesRouter} instead. */
-export class NectRoute<Method extends AllowedMethod, Handler extends SupportedHandlers, Code extends string = string> {
-  /** Handlers normalized to arrays per HTTP method */
-  private handlers: FlattenHandlers<Handlers<Method, Handler>>;
+// helper for arg in method inserts
+type RouterHandlers<R extends SupportedRouter, P extends Payload> =
+  IsAppRouter<R> extends true
+    ? [...middleware: AppMiddleware<P>[], handler: AppHandler<P>]
+    : [...middleware: PagesMiddleware<P>[], handler: PagesHandler<P>];
 
-  /** Global route options (debug, statusMap, cors, recover, etc.) */
-  private options: RouteOptions<Handlers<Method, Handler>, Code>;
+/** Router for a single route file. Each method can only be registered once. */
+export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
+  private readonly ALL_METHOD = "ALL" as const;
 
   /**
    * Creates a new NectRoute instance.
    *
-   * @param handlers - Map from HTTP method to a handler or array of handlers
-   * @param options - Global route options (optional)
-   * @default options.debugMode = process.env.NODE_ENV === "development"
+   * @default options.debugMode = process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test"
    */
-  constructor(handlers: Handlers<Method, Handler>, options?: RouteOptions<Handlers<Method, Handler>, Code>) {
-    this.handlers = flattenHandlers(handlers);
-    this.options = options || ({} as RouteOptions<Handlers<Method, Handler>, Code>);
-    if (this.options.debugMode === undefined) {
-      this.options.debugMode = process.env.NODE_ENV === "development";
-    }
-  }
-
-  /**
-   * Creates a new Reply object for a single request/response cycle.
-   *
-   * @param req - NectRequest object
-   * @param res - NectResponse object
-   * @returns A Reply instance ready to build a response
-   */
-  private createReply(req: NectRequest, res: NectResponse) {
-    return new Reply({ req, res, debugMode: this.options?.debugMode, statusMap: this.options?.statusMap });
-  }
-
-  /**
-   * Creates the context object and handler chain for a single request.
-   * The context includes `next()`, `reply`, and `validated` data.
-   * Calling `next()` executes the next handler in the chain.
-   *
-   * @param req - NectRequest object
-   * @param res - NectResponse object
-   * @param options.handlers - Array of handlers to be executed in order
-   * @param options.validated - Validated request data (body, param, query)
-   * @param options.nativeContext - Native framework context (e.g. App Router params)
-   * @returns Context object containing `reply` and `next`
-   */
-  private createContext(
-    req: NectRequest,
-    res: NectResponse,
-    { handlers, validated, nativeContext }: { handlers: SupportedHandlers[]; validated: RouteValidated; nativeContext?: Record<string, any> },
+  constructor(
+    private _routerType: R,
+    private _routes: Routes = {},
+    private _payload: P = {} as P,
+    private _middlewares: Middleware[] = [],
+    private _options: Options = {},
+    private _cors?: CORSOpt,
+    private _recover?: Recover,
   ) {
-    const reply = this.createReply(req, res);
-    let i = 0;
-    const next = async () => {
-      const handler = handlers[i++] as SupportedHandlers | undefined;
-      if (handler) {
-        return await Promise.resolve(handler(req as NectRequest & RouteValidated, res as never, { ...nativeContext, next, reply, validated }));
-      }
-    };
+    if (this._options.debugMode === undefined) {
+      this._options.debugMode = process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
+    }
+  }
 
-    return { ...nativeContext, reply, next };
+  setOptions(options: Options) {
+    this._options = { ...this._options, ...options };
+    return this;
+  }
+
+  setRecover(recover: Recover) {
+    this._recover = recover;
+    return this;
+  }
+
+  setCors(cors: CORSOpt) {
+    this._cors = cors;
+    return this;
+  }
+
+  /** Sets Zod schemas for the next route. Returns a new builder that shares the same routes. */
+  validate<_P extends Payload>(payload: _P) {
+    return new NectRoute(this._routerType, this._routes, payload, this._middlewares, this._options, this._cors, this._recover);
+  }
+
+  /** Adds middlewares. Only affects routes registered after this call. */
+  use(...middlewares: Middleware<P>[]) {
+    this._middlewares.push(...(middlewares as Middleware[]));
+  }
+
+  post(...handlers: RouterHandlers<R, P>) {
+    return this.route("POST", ...handlers);
+  }
+
+  get(...handlers: RouterHandlers<R, P>) {
+    return this.route("GET", ...handlers);
+  }
+
+  patch(...handlers: RouterHandlers<R, P>) {
+    return this.route("PATCH", ...handlers);
+  }
+
+  put(...handlers: RouterHandlers<R, P>) {
+    return this.route("PUT", ...handlers);
+  }
+
+  delete(...handlers: RouterHandlers<R, P>) {
+    return this.route("DELETE", ...handlers);
+  }
+
+  options(...handlers: RouterHandlers<R, P>) {
+    return this.route("OPTIONS", ...handlers);
+  }
+
+  /** Handles any method without its own route. */
+  all(...handlers: RouterHandlers<R, P>) {
+    return this.route(this.ALL_METHOD, ...handlers);
   }
 
   /**
-   * Core dispatcher that processes a single HTTP request end-to-end.
+   * Registers a custom method. Last argument is the handler, the rest are middlewares.
+   * Returns the App Router handler. For Pages Router, export default `page()` instead.
    *
-   * Execution order:
-   * 1. Wrap raw request/response into NectRequest & NectResponse
-   * 2. Resolve the matching handler(s) by HTTP method (falls back to FALLBACK if needed)
-   * 3. Handle CORS
-   * 4. Validate request (body, param, query) via Zod
-   * 5. Execute the handler chain
-   * 6. Catch and handle any errors
-   *
-   * @param request - Raw request (NextRequest or NextApiRequest)
-   * @param response - Response object for Pages Router (omit for App Router)
-   * @param nativeContext - Native framework context (e.g. `{ params }` from App Router)
-   * @returns The final processed response
+   * @throws {NectError} If the method is already registered
    */
-  private async dispatch(request: AnyNextRequest, response?: NextApiResponse, nativeContext?: Record<string, any>): Promise<AnyRouterResponse> {
-    const req = nectRequest(request);
-    const res = response ? nectResponse(response) : nectResponse();
-    const reply = this.createReply(req, res); // internal reply
+  route(method: Uppercase<string>, ...handlers: RouterHandlers<R, P>) {
+    if (this._routes[method]) throw new NectError(`Method ${method} already inserted`);
+    this._routes[method] = {
+      handler: handlers.pop() as Handler,
+      middlewares: [...this._middlewares, ...handlers] as Middleware[],
+      payload: this._payload,
+    };
+    return this.app();
+  }
 
-    const method = req.method as AllowedMethod;
-    let handlers = this.handlers[method] as Handler[] | undefined;
-    let handlerOptions = this.options?.[method];
-    if (!handlers) {
-      handlers = this.handlers["FALLBACK" as Method] as Handler[] | undefined;
-      if (!handlerOptions) handlerOptions = this.options?.FALLBACK;
+  /** Returns the Pages Router handler, meant for `export default`. */
+  page(): NextPagesApiHandler {
+    return async (_req, _res) => {
+      const req = nectRequest(_req);
+      const res = nectResponse(_res);
+      return await this.dispatch(req, res);
+    };
+  }
+
+  private app(): NextAppApiHandler {
+    return (_req, context) => {
+      const req = nectRequest(_req);
+      const res = nectResponse();
+      return this.dispatch(req, res, context) as PromiseOrValue<NextResponse>;
+    };
+  }
+
+  private async dispatch(req: NectRequest, res: NectResponse, appContext?: Record<string, any>) {
+    const reply = this.createReply(req, res);
+    const method = req.method as Uppercase<string>;
+    const route = this._routes[method] || this._routes[this.ALL_METHOD];
+
+    await this.handleCORS(req, res);
+
+    if (method === "OPTIONS" && !this._routes["OPTIONS"]) return res.noContent();
+    if (!route) {
+      return reply.error({ code: "METHOD_NOT_ALLOWED", message: "Method Not Allowed" }).fail(405);
     }
-    const options: MergedOptions = { ...this.options, ...handlerOptions };
 
     try {
-      if (!handlers) {
-        return reply.error({ code: "NOT_FOUND" as Code, message: `Can not ${req.method} ${req.pathname}` }).fail(404);
-      }
+      const { handler, middlewares = [], payload } = route;
 
-      await this.handleCORS(req, res);
-
-      const validated = await this.handleValidator(req, { handlerOptions, nativeContext });
+      const validated = await this.handleValidator(req, { payload: payload as P | undefined, appContext });
       if ("code" in validated) {
         return reply
-          .error(omit(validated, ["debug"]) as ErrorReplyType<Code>)
+          .error(omit(validated, ["debug"]))
           .debug(validated.debug)
           .fail(400);
       }
 
-      const context = this.createContext(req, res, { handlers, validated, nativeContext });
-      return await context.next();
+      const context = this.createContext(req, res, { handler, middlewares, validated, appContext });
+      return await Promise.resolve(context());
     } catch (err) {
-      const { recover } = options;
+      const { _recover: recover } = this;
       if (recover) return recover(err, req, res);
       if (err instanceof NectError) {
-        return reply.error({ code: "UNHANDLED_ERROR" as Code, message: err.message, information: err.cause && omit(err.cause, ["stack"]) }).fail(500);
+        return reply.error({ code: "UNHANDLED_ERROR", message: err.message }).debug(err).fail(500);
       }
-      return reply.error({ code: "UNHANDLED_ERROR" as Code, message: "Unhandled error", information: err }).fail(500);
+      return reply.error({ code: "UNHANDLED_ERROR", message: "Unhandled error" }).debug(err).fail(500);
     }
   }
 
-  /**
-   * Handles CORS for incoming requests.
-   * Reads the `cors` config from options and sets the appropriate response headers.
-   *
-   * Supports four modes:
-   * - `function` → dynamic per-request evaluation
-   * - `string` → static origin value
-   * - `boolean` (true) → allow all origins
-   * - `object` → static config object
-   *
-   * @param req - NectRequest object
-   * @param res - NectResponse object
-   */
-  private async handleCORS(req: NectRequest, res: NectResponse) {
-    const { options } = this;
-    if (options?.cors) {
-      const { cors } = options;
-      const availableMethods = Object.keys(this.handlers);
-      switch (typeof cors) {
-        case "function":
-          const result = await cors(req.headers.origin);
-          if (result) setCors(req, res, { availableMethods, ...(result === true ? {} : result) });
-          else setCors(req, res, { availableMethods, origin: "null" });
-          break;
-        case "string":
-          setCors(req, res, { availableMethods, origin: cors });
-          break;
-        case "boolean": // true
-          setCors(req, res, { availableMethods });
-          break;
-        case "object":
-          if (Array.isArray(cors)) {
-            setCors(req, res, { availableMethods, origin: cors.join(", ") });
-          } else {
-            setCors(req, res, { availableMethods, ...cors });
-          }
-          break;
-        default:
-          break;
-      }
-    }
+  private createReply(req: NectRequest, res: NectResponse) {
+    const { debugMode, statusMap } = this._options;
+    return createReply({ req, res, debugMode, statusMap });
   }
 
-  /**
-   * Runs request validation using the Zod schemas configured in `handlerOptions.validator`.
-   * Validates body, param, and query independently.
-   *
-   * Param source differs by router type:
-   * - App Router → read from `nativeContext.params`
-   * - Pages Router → read from `req.query`
-   *
-   * @param req - NectRequest object
-   * @param options.handlerOptions - Handler options containing the validator config
-   * @param options.nativeContext - Native framework context (used to distinguish App vs Pages Router)
-   * @returns A `RouteValidated` object if all fields pass, or an error object if any fail
-   */
-  private async handleValidator(
+  private createContext(
     req: NectRequest,
-    { handlerOptions, nativeContext }: { handlerOptions?: HandlerOption<SupportedHandlers>; nativeContext?: Record<string, any> },
+    res: NectResponse,
+    {
+      handler,
+      middlewares,
+      validated,
+      appContext,
+    }: { handler: Handler<P>; middlewares: Middleware[]; validated: ValidatedPayload<P>; appContext?: Record<string, any> },
   ) {
-    const validated: RouteValidated = { body: undefined, param: {}, query: {} };
-    if (handlerOptions?.validator) {
-      const { body, param, query } = handlerOptions.validator;
+    const reply = this.createReply(req, res);
+    let i = 0;
+    const next: Next = async () => {
+      const middleware = middlewares[i++] as Middleware<P> | undefined;
+      if (middleware) {
+        const ctx: MiddlewareContext<P> = { reply, payload: validated, next };
+        if (appContext) ctx.appContext = appContext;
+
+        return await Promise.resolve(middleware(req as NectRequest<RawPayload<P>["body"]>, res, ctx));
+      } else {
+        const ctx: HandlerContext<P> = { payload: validated, reply };
+        if (appContext) ctx.appContext = appContext;
+
+        return await Promise.resolve(handler(req as NectRequest<RawPayload<P>["body"]>, res, ctx));
+      }
+    };
+
+    return next;
+  }
+
+  private async handleCORS(req: NectRequest, res: NectResponse) {
+    const { _cors: cors } = this;
+    if (!cors) return;
+
+    const requestOrigin = req.headers.origin;
+    const isStatic = typeof cors === "string" || (typeof cors === "object" && !Array.isArray(cors) && !!cors.origin);
+    if (!isStatic) res.setHeader("Vary", "Origin");
+
+    let config: CORSObjOpt = {};
+    if (typeof cors === "string") config = { origin: cors };
+    else if (Array.isArray(cors)) {
+      if (!cors.includes(requestOrigin)) return;
+      config = { origin: requestOrigin };
+    } else if (typeof cors === "function") {
+      const result = await cors(requestOrigin);
+      if (!result) return;
+      if (result !== true) config = result;
+    } else if (typeof cors === "object") config = cors;
+
+    const availableMethods = Object.keys(this._routes).filter((method) => method !== this.ALL_METHOD);
+    const requested = req.getHeader("access-control-request-method");
+    if (this._routes[this.ALL_METHOD] && requested) availableMethods.push(requested);
+
+    setCors(req, res, { availableMethods, ...config });
+  }
+
+  private async handleValidator(req: NectRequest, { payload, appContext }: { payload: P | undefined; appContext?: Record<string, any> }) {
+    const validated = { body: undefined, param: {}, query: {} } as ValidatedPayload<P>;
+    if (payload) {
+      const { body, param, query } = payload;
       if (body) {
         const result = body.safeParse(await req.body());
         if (result.success) {
-          validated.body = result.data;
+          validated.body = result.data as ValidatedPayload<P>["body"];
         } else return zodErrorToReplyError(result.error, "body");
       }
 
       if (param) {
         // app router
-        if (nativeContext?.params) {
-          const result = param.safeParse(await nativeContext.params);
+        if (isNextRequest(req.raw)) {
+          const result = param.safeParse(await appContext!.params);
           if (result.success) {
-            validated.param = result.data;
+            validated.param = result.data as ValidatedPayload<P>["param"];
           } else return zodErrorToReplyError(result.error, "param");
         }
         // pages router
         else {
           const result = param.safeParse(req.query);
           if (result.success) {
-            validated.param = result.data;
+            validated.param = result.data as ValidatedPayload<P>["param"];
           } else return zodErrorToReplyError(result.error, "param");
         }
       }
@@ -231,170 +274,58 @@ export class NectRoute<Method extends AllowedMethod, Handler extends SupportedHa
       if (query) {
         const result = query.safeParse(req.query);
         if (result.success) {
-          validated.query = result.data;
+          validated.query = result.data as ValidatedPayload<P>["query"];
         } else return zodErrorToReplyError(result.error, "query");
       }
     }
     return validated;
   }
-
-  /**
-   * Converts this NectRoute into a Next.js Pages Router handler.
-   * The return value can be used directly as a default export in `pages/api/`.
-   *
-   * @returns A Pages Router handler function `(req, res) => Promise<void>`
-   *
-   * @example
-   * // pages/api/user.ts
-   * export default createPagesRouter({ GET: handler }).toPagesRouter();
-   */
-  toPagesRouter() {
-    return async (req: NextApiRequest, res: NextApiResponse) => {
-      return await this.dispatch(req, res);
-    };
-  }
-
-  /**
-   * Converts this NectRoute into named exports for the Next.js App Router.
-   * Each method (GET, POST, etc.) becomes a separate named export.
-   *
-   * @returns An object keyed by HTTP method, ready to be spread as named exports
-   *
-   * @example
-   * // app/api/user/route.ts
-   * export const { GET, POST } = createAppRouter({ GET: handler, POST: handler });
-   */
-  toAppRouter() {
-    return record(Object.keys(this.handlers) as Method[], async (req: NextRequest, nativeContext: Record<string, any>) => {
-      return await this.dispatch(req, undefined, nativeContext);
-    });
-  }
 }
 
 /**
- * Creates a route handler for Next.js **Pages Router** (`pages/api/`).
+ * Creates a router for App Router.
  *
- * The returned function is the default export for your API route file.
- * It supports handler chains (middleware), Zod validation, CORS, and error recovery.
- *
- * **Handler chain** — pass an array of handlers per method to compose middleware:
- * ```ts
- * createPagesRouter({
- *   POST: [authMiddleware, handler],
- * });
- * ```
- *
- * **Validation** — declare Zod schemas per method via `options`:
- * ```ts
- * createPagesRouter({ POST: handler }, {
- *   POST: {
- *     validator: {
- *       body: z.object({ name: z.string() }),
- *       query: z.object({ page: z.coerce.number() }),
- *     },
- *   },
- * });
- * ```
- *
- * **CORS** — enable globally or per method:
- * ```ts
- * createPagesRouter({ GET: handler }, { cors: true });
- * createPagesRouter({ GET: handler }, { cors: "https://example.com" });
- * createPagesRouter({ GET: handler }, { cors: (origin) => origin.endsWith(".example.com") });
- * ```
- *
- * **Error recovery** — catch unhandled errors globally or per method:
- * ```ts
- * createPagesRouter({ GET: handler }, {
- *   recover: (err, req, res) => new Reply({ req, res }).error({ code: "SERVER_ERROR" }).fail(500),
- * });
- * ```
- *
- * @template M - HTTP methods declared in the handlers map
- * @template Code - Union string of custom status codes used in `statusMap`
- * @param handlers - Map from HTTP method to a handler or array of handlers. Use `FALLBACK` to catch unmatched methods.
- * @param options - Global route options: `debugMode`, `statusMap`, `cors`, `recover`, and per-method overrides
- * @returns A Pages Router handler `(req, res) => Promise<void>` ready for use as a default export
+ * Export `OPTIONS` so CORS preflight reaches the router:
+ * - Without `.options()`: export any method handler as `OPTIONS`.
+ *   Preflight gets an automatic 204 and skips middlewares.
+ * - With `.options()`: register it before `.use()`, so middlewares
+ *   (e.g. auth) don't run on preflight.
  *
  * @example
- * // pages/api/user.ts
- * export default createPagesRouter({
- *   GET: async (req, res, ctx) => {
- *     return ctx.reply.success({ data: "hello" }).send(200);
- *   },
- *   POST: async (req, res, ctx) => {
- *     return ctx.reply.success({ data: ctx.validated.body }).send(201);
- *   },
- * });
+ * const router = createAppRouter({ cors: true });
+ * export const GET = router.get((req, res, { reply }) => reply.success("pong").ok());
+ * export const OPTIONS = GET;
+ *
+ * @example
+ * // custom preflight handler
+ * const router = createAppRouter({ cors: true });
+ * export const OPTIONS = router.options((req, res) => res.noContent());
+ * 
+ * router.use(auth);
+ * export const GET = router.get((req, res, { reply }) => reply.success("pong").ok());
  */
-export const createPagesRouter = <M extends AllowedMethod, Code extends string = string>(
-  handlers: PagesRouterHandlers<M>,
-  options?: RouteOptions<Handlers<M, PagesRouterHandler>, Code>,
-) => {
-  return new NectRoute<M, PagesRouterHandler, Code>(handlers, options).toPagesRouter();
+export const createAppRouter = ({ cors, ...options }: CreateRouterOptions = {}) => {
+  const router = new NectRoute("app");
+
+  if (cors) router.setCors(cors);
+  router.setOptions(options);
+
+  return router;
 };
 
 /**
- * Creates route handlers for Next.js **App Router** (`app/api/[...]/route.ts`).
- *
- * The returned object contains named exports (GET, POST, etc.) that Next.js
- * picks up automatically. It supports handler chains (middleware), Zod validation,
- * CORS, and error recovery.
- *
- * **Handler chain** — pass an array of handlers per method to compose middleware:
- * ```ts
- * createAppRouter({
- *   POST: [authMiddleware, handler],
- * });
- * ```
- *
- * **Validation** — declare Zod schemas per method via `options`:
- * ```ts
- * createAppRouter({ POST: handler }, {
- *   POST: {
- *     validator: {
- *       body: z.object({ name: z.string() }),
- *       param: z.object({ id: z.string() }),
- *       query: z.object({ page: z.coerce.number() }),
- *     },
- *   },
- * });
- * ```
- *
- * **CORS** — enable globally or per method:
- * ```ts
- * createAppRouter({ GET: handler }, { cors: true });
- * createAppRouter({ GET: handler }, { cors: "https://example.com" });
- * createAppRouter({ GET: handler }, { cors: (origin) => origin.endsWith(".example.com") });
- * ```
- *
- * **Error recovery** — catch unhandled errors globally or per method:
- * ```ts
- * createAppRouter({ GET: handler }, {
- *   recover: (err, req, res) => new Reply({ req, res }).error({ code: "SERVER_ERROR" }).fail(500),
- * });
- * ```
- *
- * @template M - HTTP methods declared in the handlers map
- * @template Code - Union string of custom status codes used in `statusMap`
- * @param handlers - Map from HTTP method to a handler or array of handlers. Use `FALLBACK` to catch unmatched methods.
- * @param options - Global route options: `debugMode`, `statusMap`, `cors`, `recover`, and per-method overrides
- * @returns An object with named exports per HTTP method, ready to be spread in an App Router route file
+ * Creates a router for Pages Router.
  *
  * @example
- * // app/api/user/route.ts
- * export const { GET, POST } = createAppRouter({
- *   GET: async (req, res, ctx) => {
- *     return ctx.reply.success({ data: "hello" }).send(200);
- *   },
- *   POST: async (req, res, ctx) => {
- *     return ctx.reply.success({ data: ctx.validated.body }).send(201);
- *   },
- * });
+ * const router = createPagesRouter();
+ * router.get((req, res, { reply }) => reply.success("pong").ok());
+ * export default router.page();
  */
-export const createAppRouter = <M extends AllowedMethod, Code extends string = string>(
-  handlers: AppRouterHandlers<M>,
-  options?: RouteOptions<Handlers<M, AppRouterHandler>, Code>,
-) => {
-  return new NectRoute<M, AppRouterHandler, Code>(handlers, options).toAppRouter();
+export const createPagesRouter = ({ cors, ...options }: CreateRouterOptions = {}) => {
+  const router = new NectRoute("pages");
+
+  if (cors) router.setCors(cors);
+  router.setOptions(options);
+
+  return router;
 };
