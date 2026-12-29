@@ -2,7 +2,7 @@ import { unstable_rethrow } from "next/navigation";
 import { omit } from "../shared";
 import { zodErrorToReplyError } from "../validator/formatZod";
 import { Outcome } from "./outcome";
-import { ActionContext, ActionFunc, ActionMiddlewareFunc, ActionOption, NectActionFunc } from "./types";
+import { ActionContext, ActionFunc, ActionMiddlewareFunc, ActionOption, NectActionFunc, RecoverAction } from "./types";
 import { InferZodTypeInArray, InputZodTypeInArray, IsUnknown } from "../shared.type";
 import { ZodType } from "zod";
 
@@ -49,6 +49,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
   private handler?: ActionFunc<ArgsType, ValidatedArgs, ReturnType>;
   private opt: ActionOption = { debugMode: process.env.NODE_ENV === "development" };
   private validator: ZodType[] = [];
+  private _recover?: RecoverAction;
 
   constructor(middlewares?: typeof this.middlewares, handler?: typeof this.handler) {
     this.middlewares = middlewares ?? [];
@@ -98,6 +99,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
       return await ctx.next();
     } catch (err) {
       unstable_rethrow(err); // let redirect()/notFound() reach Next
+      if (this._recover) return await this._recover(err, ...args);
       return ctx.outcome.error({ code: "UNHANDLED_ERROR", message: "Unhandled error" }).debug(err).fail();
     }
   }) as NectActionFunc<ArgsType, ReturnType>;
@@ -134,6 +136,21 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
   option(opt: ActionOption) {
     const cloned = this.clone();
     cloned.opt = { ...cloned.opt, ...opt };
+    return cloned;
+  }
+
+  /**
+   * Set recover function
+   *
+   * @example
+   * ```ts
+   * const action = createNectAction()
+   *   .recover(globalRecover);
+   * ```
+   */
+  recover(recover: RecoverAction) {
+    const cloned = this.clone();
+    cloned._recover = recover;
     return cloned;
   }
 
