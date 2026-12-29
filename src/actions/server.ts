@@ -112,9 +112,9 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
    * @returns A new `NectAction` with the same middlewares, handler, and options
    */
   clone() {
-    const cloned = new NectAction(this.middlewares, this.handler);
-    cloned.opt = this.opt;
-    cloned.validator = this.validator;
+    const cloned = new NectAction([...this.middlewares], this.handler);
+    cloned.opt = { ...this.opt };
+    cloned.validator = [...this.validator];
     return cloned;
   }
 
