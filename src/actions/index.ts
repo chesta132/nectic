@@ -10,7 +10,7 @@ export type {
   NectActionFunc,
 } from "./types";
 
-export { createOutcome } from "./outcome";
+export { createOutcome, Outcome } from "./outcome";
 export type { ErrorOutcomeType, OutcomeEnvelope, OutcomeOption, OutcomeSendResult, Pagination, PaginationOption } from "./outcome/types";
 
 export { nectAction, isNectOutcomeError, isOutcomeError, isOutcomeSuccess } from "./client";
