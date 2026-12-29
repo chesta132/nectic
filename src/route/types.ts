@@ -126,7 +126,6 @@ export type IsAppRouter<T extends SupportedRouter> = T extends "app" ? true : fa
  * Function to control CORS on a per-origin basis.
  * Called on every request with the `Origin` header value as the argument.
  *
- * @param origin - The value of the `Origin` request header
  * @returns A boolean or CORS config object — can be async
  */
 export type CORSFunc = (origin: string) => boolean | CORSObjOpt | Promise<CORSObjOpt | boolean>;

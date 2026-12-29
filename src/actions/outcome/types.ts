@@ -37,9 +37,6 @@ export interface ErrorOutcomeType {
  * Both success and error responses share this shape — consumers should
  * check `meta.status` to distinguish between them.
  *
- * @template T - The type of `data` (either `SuccessType` or `ErrorOutcomeType`)
- * @template Success - Boolean brand that narrows `meta.status` and available `meta` fields
- *
  * @example
  * ```ts
  * // Checking status on the client
@@ -102,7 +99,5 @@ export type OutcomeOption = {
 /**
  * The return type of every action finalize method (`.ok()`, `.fail()`, `.respond()`).
  * Always an `OutcomeEnvelope` where `data` is either `T` (success) or `ErrorOutcomeType` (error).
- *
- * @template T - The success data type
  */
 export type OutcomeSendResult<T> = OutcomeEnvelope<T | ErrorOutcomeType, boolean>;

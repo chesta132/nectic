@@ -10,10 +10,6 @@ import { NectActionFunc, NectActionOption } from "./types";
  * **Unsafe mode** (`unsafe: true`):
  * The wrapped function throws a `NectOutcomeError` if the action returns an error envelope.
  *
- * @template Args - Tuple of argument types passed to the action
- * @template Result - The success data type returned by the action
- * @template Unsafe - Determines whether errors throw or are returned in the envelope
- *
  * @returns
  *   - If `unsafe: true` → `(...args: Args) => OutcomeEnvelope<Result, true>` (error path throws instead)
  *   - If `unsafe: false` or omitted → `(...args: Args) => OutcomeEnvelope<Result | ErrorOutcomeType, boolean>`

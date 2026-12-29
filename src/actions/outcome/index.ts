@@ -33,8 +33,6 @@ const defaultPayload = <T>(): OutcomeEnvelope<T, false> => ({
  * // With pagination (only when SuccessType extends any[])
  * return outcome.success(users).paginate({ limit: 10, offset: 0 }).ok();
  * ```
- *
- * @template SuccessType - The expected shape of the success data payload
  */
 export class Outcome<SuccessType = unknown> {
   private payload: OutcomeEnvelope<typeof this.data | typeof this.errorData, boolean> = defaultPayload();
@@ -49,7 +47,6 @@ export class Outcome<SuccessType = unknown> {
   private debugValue: any[] = [];
 
   /**
-   * @param opt - Options for this `Outcome` instance
    * @param opt.debugMode - When `true`, `.debug()` values are included in the error envelope's `meta.debug` field
    */
   constructor(opt: OutcomeOption) {
@@ -90,7 +87,6 @@ export class Outcome<SuccessType = unknown> {
    * Set the response body as a success payload.
    * Must be followed by `.ok()`, `.respond()`, or another send method to finalize.
    *
-   * @param data - The success data to include in `envelope.data`
    * @returns `this` for chaining
    *
    * @example
@@ -107,7 +103,6 @@ export class Outcome<SuccessType = unknown> {
    * Set the response body as an error payload.
    * Must be followed by `.fail()` or `.respond()` to finalize.
    *
-   * @param data - The error payload: `code`, `message`, and optional `fields`/`information`
    * @returns `this` for chaining
    *
    * @example
@@ -126,7 +121,6 @@ export class Outcome<SuccessType = unknown> {
    * Only appears in the envelope when the final send is a success (`.ok()` / `.respond()`).
    * Must be called before `.success()` or `.ok()`.
    *
-   * @param information - A human-readable string added to `envelope.meta.information`
    * @returns `this` for chaining
    *
    * @example
@@ -147,7 +141,6 @@ export class Outcome<SuccessType = unknown> {
    * Computes `hasNext` by checking if the array length is `>= limit`,
    * and sets `nextOffset` to `offset + limit` if there is a next page, or `null` otherwise.
    *
-   * @param meta - Pagination input: `limit` (page size) and `offset` (current position)
    * @returns `this` for chaining
    *
    * @example
@@ -173,7 +166,6 @@ export class Outcome<SuccessType = unknown> {
    * Values are only serialized into the envelope when `debugMode: true` was passed to the constructor.
    * Safe to call in production — silently ignored when debug mode is off.
    *
-   * @param messages - Any values to attach (typically caught errors or diagnostic data)
    * @returns `this` for chaining
    *
    * @example
@@ -253,8 +245,6 @@ export class Outcome<SuccessType = unknown> {
  * Use this factory directly only when constructing an `Outcome` outside of a `NectAction` handler,
  * such as in tests or standalone utilities.
  *
- * @template SuccessType - The expected shape of the success data payload
- * @param opt - Options: `debugMode` to enable debug values in error envelopes
  * @returns A new `Outcome<SuccessType>` instance
  *
  * @example

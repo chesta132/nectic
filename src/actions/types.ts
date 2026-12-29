@@ -29,7 +29,6 @@ export type ActionContext<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Retu
    * Retrieve a value from the shared context store.
    * Typically set by a middleware via `set()` and consumed by the next handler.
    *
-   * @param name - Key to retrieve
    * @returns The stored value, or `undefined` if not set
    *
    * @example
@@ -41,9 +40,6 @@ export type ActionContext<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Retu
   /**
    * Store a value in the shared context store.
    * Useful for passing data from middleware to subsequent handlers.
-   *
-   * @param name - Key to store under
-   * @param value - Value to store
    *
    * @example
    * ```ts
@@ -128,8 +124,6 @@ export type ActionFunc<
  * Configuration options for a `NectAction` instance.
  * Used with `.option()` to set debug mode and/or attach Zod validators.
  *
- * @template V - The validator type (inferred from the provided `validator`)
- *
  * @example
  * ```ts
  * createNectAction().option({
@@ -148,9 +142,6 @@ export type ActionOption = {
 /**
  * The callable function type returned by `.handle()`.
  * Represents the final dispatchable action — called like a regular async function.
- *
- * @template Args - Tuple of argument types the action accepts
- * @template Result - The success data type wrapped in `OutcomeSendResult`
  *
  * @example
  * ```ts

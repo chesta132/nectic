@@ -29,10 +29,6 @@ import { input as ZodInput, output as ZodOutput, ZodTuple, ZodUnknown } from "zo
  * 3. Optionally attach middleware via `.use()` (runs before the handler)
  * 4. Finalize with `.handle()` — returns the dispatchable action function
  *
- * @template ArgsType - Tuple of raw argument types the action accepts
- * @template ValidatedArgs - Tuple of Zod-validated argument types (set by `.option()`)
- * @template ReturnType - The expected success data type of the action
- *
  * @example
  * ```ts
  * // Basic action — no validation, no middleware
@@ -136,7 +132,6 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
    * Configure options for this action — debug mode.
    * Merges with any existing options and returns a new cloned instance.
    *
-   * @param opt - Options to apply: `debugMode`.
    * @default opt.debugMode = process.env.NODE_ENV === "development"
    * @returns A new `NectAction`
    *
@@ -172,7 +167,6 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
   /**
    * Configure arguments validator for this action.
    *
-   * @param validator - A `z.tuple()` schema to validate the action arguments.
    * @returns A new `NectAction`
    *
    * @example
@@ -198,8 +192,6 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
    * Multiple `.use()` calls stack in order — the first registered runs first.
    * Returns a new cloned instance with the middleware appended.
    *
-   * @template NewReturnType - The return type contributed by this middleware
-   * @param middleware - The middleware function to attach
    * @returns A new `NectAction` instance with the middleware added
    *
    * @example
@@ -233,9 +225,6 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
    * The handler receives `ActionContext` (without `next`) and the raw action arguments.
    * It must return a result from `outcome.ok()`, `outcome.fail()`, or `outcome.respond()`.
    *
-   * @template RawArgs - Tuple of raw argument types the handler declares
-   * @template NewReturnType - The expected success data type
-   * @param handler - The final handler function
    * @returns A bound async function `(...args) => Promise<OutcomeSendResult<NewReturnType>>`
    *
    * @example

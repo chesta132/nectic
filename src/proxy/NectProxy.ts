@@ -20,9 +20,6 @@ import { NectProxyContext, NectProxyFunc, ProxyList, UseOption } from "./types";
 export class NectProxy {
   private proxies: ProxyList;
 
-  /**
-   * @param proxies - Initial proxy list. Defaults to empty.
-   */
   constructor(proxies: ProxyList = []) {
     this.proxies = proxies;
   }
@@ -31,9 +28,6 @@ export class NectProxy {
    * Builds the execution context for a matched proxy chain.
    * Each call to `next()` advances to the next proxy in the list.
    *
-   * @param req - The incoming Nect request.
-   * @param event - The Next.js fetch event.
-   * @param matchedProxies - Proxies that passed the matcher check.
    * @returns Context object with `next` and `isHasNext`.
    */
   private createContext(req: NectRequest, event: NextFetchEvent, matchedProxies: NectProxyFunc[]): NectProxyContext {
@@ -52,8 +46,6 @@ export class NectProxy {
   /**
    * Registers one or more proxy handlers into the chain.
    *
-   * @param proxy - A single proxy function or an array of them.
-   * @param option - Optional config, including a matcher to scope when they run.
    * @returns The current `NectProxy` instance for chaining.
    *
    * @example
