@@ -16,60 +16,60 @@ export type AnyRouterResponse = AppRouterResponse | PagesRouterResponse;
 
 // Contexts ────────────────────────────────────────────────────────────────────
 
-export type HandlerContext<P extends Payload> = PagesHandlerContext<P> & {
+export type HandlerContext<P extends Payload, Res = any> = PagesHandlerContext<P, Res> & {
   appContext?: Record<string, any>;
 };
-export type PagesHandlerContext<P extends Payload> = {
-  reply: Reply;
+export type PagesHandlerContext<P extends Payload, Res = any> = {
+  reply: Reply<Res>;
   payload: ValidatedPayload<P>;
 };
-export type AppHandlerContext<P extends Payload> = Required<HandlerContext<P>>;
+export type AppHandlerContext<P extends Payload, Res = any> = Required<HandlerContext<P, Res>>;
 
-export type MiddlewareContext<P extends Payload> = HandlerContext<P> & {
+export type MiddlewareContext<P extends Payload, Res = any> = HandlerContext<P, Res> & {
   next: Next;
 };
-export type PagesMiddlewareContext<P extends Payload> = PagesHandlerContext<P> & {
+export type PagesMiddlewareContext<P extends Payload, Res = any> = PagesHandlerContext<P, Res> & {
   next: Next;
 };
-export type AppMiddlewareContext<P extends Payload> = AppHandlerContext<P> & {
+export type AppMiddlewareContext<P extends Payload, Res = any> = AppHandlerContext<P, Res> & {
   next: Next;
 };
 
 // Handlers ────────────────────────────────────────────────────────────────────
 
-export type Handler<P extends Payload = Payload> = (
+export type Handler<P extends Payload = Payload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
-  res: NectResponse,
-  ctx: HandlerContext<P>,
+  res: NectResponse<Res>,
+  ctx: HandlerContext<P, Res>,
 ) => PromiseOrValue<AnyRouterResponse>;
-export type PagesHandler<P extends Payload = Payload> = (
+export type PagesHandler<P extends Payload = Payload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
-  res: NectResponse,
-  ctx: HandlerContext<P>,
+  res: NectResponse<Res>,
+  ctx: HandlerContext<P, Res>,
 ) => PromiseOrValue<PagesRouterResponse>;
-export type AppHandler<P extends Payload = Payload> = (
+export type AppHandler<P extends Payload = Payload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
-  res: NectResponse,
-  ctx: HandlerContext<P>,
+  res: NectResponse<Res>,
+  ctx: HandlerContext<P, Res>,
 ) => PromiseOrValue<AppRouterResponse>;
 
 // Middlewares ────────────────────────────────────────────────────────────────────
 
 export type Next = () => PromiseOrValue<AnyRouterResponse>;
-export type Middleware<P extends Payload = Payload> = (
+export type Middleware<P extends Payload = Payload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
-  res: NectResponse,
-  ctx: MiddlewareContext<P>,
+  res: NectResponse<Res>,
+  ctx: MiddlewareContext<P, Res>,
 ) => PromiseOrValue<AnyRouterResponse>;
-export type PagesMiddleware<P extends Payload = Payload> = (
+export type PagesMiddleware<P extends Payload = Payload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
-  res: NectResponse,
-  ctx: PagesMiddlewareContext<P>,
+  res: NectResponse<Res>,
+  ctx: PagesMiddlewareContext<P, Res>,
 ) => PromiseOrValue<PagesRouterResponse>;
-export type AppMiddleware<P extends Payload = Payload> = (
+export type AppMiddleware<P extends Payload = Payload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
-  res: NectResponse,
-  ctx: AppMiddlewareContext<P>,
+  res: NectResponse<Res>,
+  ctx: AppMiddlewareContext<P, Res>,
 ) => PromiseOrValue<AppRouterResponse>;
 
 // Funcs ────────────────────────────────────────────────────────────────────
