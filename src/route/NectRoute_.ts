@@ -9,10 +9,10 @@ import {
   MiddlewareContext,
   Next,
   NextAppApiHandler,
-  NextPageApiHandler,
+  NextPagesApiHandler,
   Options,
-  PageHandler,
-  PageMiddleware,
+  PagesHandler,
+  PagesMiddleware,
   Payload,
   RawPayload,
   Recover,
@@ -33,7 +33,7 @@ import { PromiseOrValue } from "../shared.type";
 type RouterHandlers<R extends SupportedRouter, P extends Payload> =
   IsAppRouter<R> extends true
     ? [...middleware: AppMiddleware<P>[], handler: AppHandler<P>]
-    : [...middleware: PageMiddleware<P>[], handler: PageHandler<P>];
+    : [...middleware: PagesMiddleware<P>[], handler: PagesHandler<P>];
 
 export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
   private readonly ALL_METHOD = "ALL" as const;
@@ -113,7 +113,7 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
     return this.app();
   }
 
-  page(): NextPageApiHandler {
+  page(): NextPagesApiHandler {
     return async (_req, _res) => {
       const req = nectRequest(_req);
       const res = nectResponse(_res);
@@ -273,8 +273,8 @@ export const createAppRouter = ({ cors, ...options }: CreateRouterOptions = {}) 
   return router;
 };
 
-export const createPageRouter = ({ cors, ...options }: CreateRouterOptions = {}) => {
-  const router = new NectRoute("page");
+export const createPagesRouter = ({ cors, ...options }: CreateRouterOptions = {}) => {
+  const router = new NectRoute("pages");
 
   if (cors) router.setCors(cors);
   router.setOptions(options);

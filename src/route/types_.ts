@@ -1,17 +1,17 @@
 import { ZodObject, ZodType, output as ZodOutput, input as ZodInput } from "zod";
 import { NectRequest, NectResponse, Reply } from "../server";
 import { PromiseOrValue } from "../shared.type";
-import { AnyRouterResponse, AppRouterResponse, CORSOpt, PageRouterResponse } from "./types";
+import { AnyRouterResponse, AppRouterResponse, CORSOpt, PagesRouterResponse } from "./types";
 import { NextRequest, NextResponse } from "next/server";
 import { NextApiHandler } from "next";
 
-export type SupportedRouter = "app" | "page";
+export type SupportedRouter = "app" | "pages";
 export type IsAppRouter<T extends SupportedRouter> = T extends "app" ? true : false;
 
-export type HandlerContext<P extends Payload> = PageHandlerContext<P> & {
+export type HandlerContext<P extends Payload> = PagesHandlerContext<P> & {
   appContext?: Record<string, any>;
 };
-export type PageHandlerContext<P extends Payload> = {
+export type PagesHandlerContext<P extends Payload> = {
   reply: Reply;
   payload: ValidatedPayload<P>;
 };
@@ -20,7 +20,7 @@ export type AppHandlerContext<P extends Payload> = Required<HandlerContext<P>>;
 export type MiddlewareContext<P extends Payload> = HandlerContext<P> & {
   next: Next;
 };
-export type PageMiddlewareContext<P extends Payload> = PageHandlerContext<P> & {
+export type PagesMiddlewareContext<P extends Payload> = PagesHandlerContext<P> & {
   next: Next;
 };
 export type AppMiddlewareContext<P extends Payload> = AppHandlerContext<P> & {
@@ -32,11 +32,11 @@ export type Handler<P extends Payload = Payload> = (
   res: NectResponse,
   ctx: HandlerContext<P>,
 ) => PromiseOrValue<AnyRouterResponse>;
-export type PageHandler<P extends Payload = Payload> = (
+export type PagesHandler<P extends Payload = Payload> = (
   req: NectRequest<RawPayload<P>["body"]>,
   res: NectResponse,
   ctx: HandlerContext<P>,
-) => PromiseOrValue<PageRouterResponse>;
+) => PromiseOrValue<PagesRouterResponse>;
 export type AppHandler<P extends Payload = Payload> = (
   req: NectRequest<RawPayload<P>["body"]>,
   res: NectResponse,
@@ -49,11 +49,11 @@ export type Middleware<P extends Payload = Payload> = (
   res: NectResponse,
   ctx: MiddlewareContext<P>,
 ) => PromiseOrValue<AnyRouterResponse>;
-export type PageMiddleware<P extends Payload = Payload> = (
+export type PagesMiddleware<P extends Payload = Payload> = (
   req: NectRequest<RawPayload<P>["body"]>,
   res: NectResponse,
-  ctx: PageMiddlewareContext<P>,
-) => PromiseOrValue<PageRouterResponse>;
+  ctx: PagesMiddlewareContext<P>,
+) => PromiseOrValue<PagesRouterResponse>;
 export type AppMiddleware<P extends Payload = Payload> = (
   req: NectRequest<RawPayload<P>["body"]>,
   res: NectResponse,
@@ -61,7 +61,7 @@ export type AppMiddleware<P extends Payload = Payload> = (
 ) => PromiseOrValue<AppRouterResponse>;
 
 export type Recover = (error: unknown, req: NectRequest, res: NectResponse) => PromiseOrValue<AnyRouterResponse>;
-export type PageRecover = (error: unknown, req: NectRequest, res: NectResponse) => PromiseOrValue<PageRouterResponse>;
+export type PageRecover = (error: unknown, req: NectRequest, res: NectResponse) => PromiseOrValue<PagesRouterResponse>;
 export type AppRecover = (error: unknown, req: NectRequest, res: NectResponse) => PromiseOrValue<AppRouterResponse>;
 
 export type Route = {
@@ -97,4 +97,4 @@ export type CreateRouterOptions = Options & {
 // ------
 
 export type NextAppApiHandler = (req: NextRequest, context: Record<string, any>) => PromiseOrValue<NextResponse>;
-export type NextPageApiHandler = NextApiHandler;
+export type NextPagesApiHandler = NextApiHandler;

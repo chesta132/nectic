@@ -35,7 +35,7 @@ export type RecoverFunc<Handler extends SupportedHandlers> = (
   err: unknown,
   req: RouteRequest,
   res: RouteResponse,
-) => Handler extends AppRouterHandler ? AppRouterResponse | Promise<AppRouterResponse> : PageRouterResponse | Promise<PageRouterResponse>;
+) => Handler extends AppRouterHandler ? AppRouterResponse | Promise<AppRouterResponse> : PagesRouterResponse | Promise<PagesRouterResponse>;
 
 /**
  * Function to control CORS on a per-origin basis.
@@ -150,7 +150,11 @@ export type AppRouterContext<Param extends Record<string, string | string[]> = R
  * @template Res - RouteResponse type
  * @template Code - Union string of custom status codes
  */
-export type AppRouterHandler<Req extends RouteRequest = RouteRequest, Res extends RouteResponse = RouteResponse, Code extends string = string> = (
+export type AppRouterHandler<
+  Req extends RouteRequest = RouteRequest,
+  Res extends RouteResponse = RouteResponse,
+  Code extends string = string,
+> = (
   req: Req extends RouteRequest<infer TBody> ? NectRequest<TBody> : never,
   res: Res extends RouteResponse<infer TBody> ? NectResponse<TBody> : never,
   context: Req extends RouteRequest<infer ReqBody, infer ReqParam, infer ReqQuery>
@@ -163,7 +167,7 @@ export type AppRouterHandler<Req extends RouteRequest = RouteRequest, Res extend
 // ─── PAGES ROUTER ─────────────────────────────────────────────────────────────
 
 /** All possible return types from a Pages Router handler */
-export type PageRouterResponse = NectSendResult | void | NextResult;
+export type PagesRouterResponse = NectSendResult | void | NextResult;
 
 /**
  * Handler signature for Next.js Pages Router.
@@ -173,7 +177,11 @@ export type PageRouterResponse = NectSendResult | void | NextResult;
  * @template Res - RouteResponse type
  * @template Code - Union string of custom status codes
  */
-export type PagesRouterHandler<Req extends RouteRequest = RouteRequest, Res extends RouteResponse = RouteResponse, Code extends string = string> = (
+export type PagesRouterHandler<
+  Req extends RouteRequest = RouteRequest,
+  Res extends RouteResponse = RouteResponse,
+  Code extends string = string,
+> = (
   req: Req extends RouteRequest<infer TBody> ? NectRequest<TBody> : never,
   res: Res extends RouteResponse<infer TBody> ? NectResponse<TBody> : never,
   context: Req extends RouteRequest<infer ReqBody, infer ReqParam, infer ReqQuery>
@@ -181,12 +189,12 @@ export type PagesRouterHandler<Req extends RouteRequest = RouteRequest, Res exte
       ? RouteContext<{}, Reply<ResBody, Code>, RouteValidated<ReqBody, ReqParam, ReqQuery>>
       : never
     : never,
-) => Promise<PageRouterResponse> | PageRouterResponse;
+) => Promise<PagesRouterResponse> | PagesRouterResponse;
 
 // ─── SHARED ───────────────────────────────────────────────────────────────────
 
 /** Union of all possible response types (App Router and Pages Router) */
-export type AnyRouterResponse = AppRouterResponse | PageRouterResponse;
+export type AnyRouterResponse = AppRouterResponse | PagesRouterResponse;
 
 /** Union of all supported handler types */
 export type SupportedHandlers = AppRouterHandler<any, any, any> | PagesRouterHandler<any, any, any>;

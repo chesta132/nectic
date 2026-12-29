@@ -5,7 +5,7 @@ export type {
   AppRouterContext,
   AppRouterHandler,
   AppRouterResponse,
-  PageRouterResponse,
+  PagesRouterResponse,
   PagesRouterHandler,
   CORSFunc,
   CORSObjOpt,
