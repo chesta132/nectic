@@ -16,11 +16,11 @@ export interface NectCookie {
 
 // ─── Guards ──────────────────────────────────────────────────────────────────
 
-function isNextApiRequest(req: AnyNextRequest): req is NextApiRequest {
+export function isNextApiRequest(req: AnyNextRequest): req is NextApiRequest {
   return typeof (req as NextApiRequest).socket !== "undefined";
 }
 
-function isNextRequest(req: AnyNextRequest): req is NextRequest {
+export function isNextRequest(req: AnyNextRequest): req is NextRequest {
   return typeof (req as NextRequest).nextUrl !== "undefined";
 }
 

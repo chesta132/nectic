@@ -1,0 +1,100 @@
+import { ZodObject, ZodType, output as ZodOutput, input as ZodInput } from "zod";
+import { NectRequest, NectResponse, Reply } from "../server";
+import { PromiseOrValue } from "../shared.type";
+import { AnyRouterResponse, AppRouterResponse, CORSOpt, PageRouterResponse } from "./types";
+import { NextRequest, NextResponse } from "next/server";
+import { NextApiHandler } from "next";
+
+export type SupportedRouter = "app" | "page";
+export type IsAppRouter<T extends SupportedRouter> = T extends "app" ? true : false;
+
+export type HandlerContext<P extends Payload> = PageHandlerContext<P> & {
+  appContext?: Record<string, any>;
+};
+export type PageHandlerContext<P extends Payload> = {
+  reply: Reply;
+  payload: ValidatedPayload<P>;
+};
+export type AppHandlerContext<P extends Payload> = Required<HandlerContext<P>>;
+
+export type MiddlewareContext<P extends Payload> = HandlerContext<P> & {
+  next: Next;
+};
+export type PageMiddlewareContext<P extends Payload> = PageHandlerContext<P> & {
+  next: Next;
+};
+export type AppMiddlewareContext<P extends Payload> = AppHandlerContext<P> & {
+  next: Next;
+};
+
+export type Handler<P extends Payload = Payload> = (
+  req: NectRequest<RawPayload<P>["body"]>,
+  res: NectResponse,
+  ctx: HandlerContext<P>,
+) => PromiseOrValue<AnyRouterResponse>;
+export type PageHandler<P extends Payload = Payload> = (
+  req: NectRequest<RawPayload<P>["body"]>,
+  res: NectResponse,
+  ctx: HandlerContext<P>,
+) => PromiseOrValue<PageRouterResponse>;
+export type AppHandler<P extends Payload = Payload> = (
+  req: NectRequest<RawPayload<P>["body"]>,
+  res: NectResponse,
+  ctx: HandlerContext<P>,
+) => PromiseOrValue<AppRouterResponse>;
+
+export type Next = () => PromiseOrValue<AnyRouterResponse>;
+export type Middleware<P extends Payload = Payload> = (
+  req: NectRequest<RawPayload<P>["body"]>,
+  res: NectResponse,
+  ctx: MiddlewareContext<P>,
+) => PromiseOrValue<AnyRouterResponse>;
+export type PageMiddleware<P extends Payload = Payload> = (
+  req: NectRequest<RawPayload<P>["body"]>,
+  res: NectResponse,
+  ctx: PageMiddlewareContext<P>,
+) => PromiseOrValue<PageRouterResponse>;
+export type AppMiddleware<P extends Payload = Payload> = (
+  req: NectRequest<RawPayload<P>["body"]>,
+  res: NectResponse,
+  ctx: AppMiddlewareContext<P>,
+) => PromiseOrValue<AppRouterResponse>;
+
+export type Recover = (error: unknown, req: NectRequest, res: NectResponse) => PromiseOrValue<AnyRouterResponse>;
+export type PageRecover = (error: unknown, req: NectRequest, res: NectResponse) => PromiseOrValue<PageRouterResponse>;
+export type AppRecover = (error: unknown, req: NectRequest, res: NectResponse) => PromiseOrValue<AppRouterResponse>;
+
+export type Route = {
+  handler: Handler;
+  middlewares?: Middleware[];
+  payload?: Payload;
+};
+
+/** METHOD: route */
+export type Routes = Record<Uppercase<string>, Route>;
+
+export type Payload = {
+  body?: ZodType;
+  query?: ZodObject;
+  param?: ZodObject;
+};
+
+export type RawPayload<T extends Payload> = {
+  [K in keyof T]: T[K] extends ZodType ? ZodInput<T[K]> : never;
+};
+export type ValidatedPayload<T extends Payload> = {
+  [K in keyof T]: T[K] extends ZodType ? ZodOutput<T[K]> : never;
+};
+
+export type Options = {
+  debugMode?: boolean;
+  statusMap?: { code: string[]; status: number }[];
+};
+export type CreateRouterOptions = Options & {
+  cors?: CORSOpt;
+};
+
+// ------
+
+export type NextAppApiHandler = (req: NextRequest, context: Record<string, any>) => PromiseOrValue<NextResponse>;
+export type NextPageApiHandler = NextApiHandler;
