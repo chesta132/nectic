@@ -18,7 +18,7 @@ describe("app router", () => {
   test("validates body", async () => {
     const POST = createAppRouter()
       .validate({ body: z.object({ id: z.number() }) })
-      .post((_req, _res, { reply, payload }) => reply.success(payload.body).ok());
+      .post((_req, _res, { reply, validated }) => reply.success(validated.body).ok());
 
     expect((await call(POST, "POST", { body: '{"id":"a"}' })).status).toBe(400);
     const ok = await call(POST, "POST", { body: '{"id":1}' });
@@ -29,7 +29,7 @@ describe("app router", () => {
   test("validates query", async () => {
     const GET = createAppRouter()
       .validate({ query: z.object({ page: z.coerce.number() }) })
-      .get((_req, _res, { reply, payload }) => reply.success(payload.query).ok());
+      .get((_req, _res, { reply, validated }) => reply.success(validated.query).ok());
     expect((await (await call(GET, "GET", { query: "?page=2" })).json()).data).toEqual({ page: 2 });
   });
 

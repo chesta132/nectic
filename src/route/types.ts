@@ -21,7 +21,7 @@ export type HandlerContext<P extends Payload, Res = any> = PagesHandlerContext<P
 };
 export type PagesHandlerContext<P extends Payload, Res = any> = {
   reply: Reply<Res>;
-  payload: ValidatedPayload<P>;
+  validated: ValidatedPayload<P>;
 };
 export type AppHandlerContext<P extends Payload, Res = any> = Required<HandlerContext<P, Res>>;
 

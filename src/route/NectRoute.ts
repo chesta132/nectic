@@ -204,12 +204,12 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
     const next: Next = async () => {
       const middleware = middlewares[i++] as Middleware<P> | undefined;
       if (middleware) {
-        const ctx: MiddlewareContext<P> = { reply, payload: validated, next };
+        const ctx: MiddlewareContext<P> = { reply, validated, next };
         if (appContext) ctx.appContext = appContext;
 
         return await Promise.resolve(middleware(req as NectRequest<RawPayload<P>["body"]>, res, ctx));
       } else {
-        const ctx: HandlerContext<P> = { payload: validated, reply };
+        const ctx: HandlerContext<P> = { validated, reply };
         if (appContext) ctx.appContext = appContext;
 
         return await Promise.resolve(handler(req as NectRequest<RawPayload<P>["body"]>, res, ctx));
