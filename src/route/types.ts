@@ -115,6 +115,7 @@ export type Options = {
 export type CreateRouterOptions = Options & {
   /** `true` reflects any origin. Don't combine it with `allowCredentials`. */
   cors?: CORSOpt;
+  recover?: Recover;
 };
 
 export type IsAppRouter<T extends SupportedRouter> = T extends "app" ? true : false;

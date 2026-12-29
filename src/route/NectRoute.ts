@@ -302,14 +302,15 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
  * // custom preflight handler
  * const router = createAppRouter({ cors: true });
  * export const OPTIONS = router.options((req, res) => res.noContent());
- * 
+ *
  * router.use(auth);
  * export const GET = router.get((req, res, { reply }) => reply.success("pong").ok());
  */
-export const createAppRouter = ({ cors, ...options }: CreateRouterOptions = {}) => {
+export const createAppRouter = ({ cors, recover, ...options }: CreateRouterOptions = {}) => {
   const router = new NectRoute("app");
 
   if (cors) router.setCors(cors);
+  if (recover) router.setRecover(recover);
   router.setOptions(options);
 
   return router;
@@ -323,10 +324,11 @@ export const createAppRouter = ({ cors, ...options }: CreateRouterOptions = {}) 
  * router.get((req, res, { reply }) => reply.success("pong").ok());
  * export default router.page();
  */
-export const createPagesRouter = ({ cors, ...options }: CreateRouterOptions = {}) => {
+export const createPagesRouter = ({ cors, recover, ...options }: CreateRouterOptions = {}) => {
   const router = new NectRoute("pages");
 
   if (cors) router.setCors(cors);
+  if (recover) router.setRecover(recover);
   router.setOptions(options);
 
   return router;
