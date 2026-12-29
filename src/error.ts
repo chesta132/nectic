@@ -3,6 +3,8 @@ export class NectError extends Error {
 
   constructor(message?: string, opt?: { cause?: unknown }) {
     super(message);
-    this.cause = opt?.cause && opt?.cause instanceof Error ? opt.cause : new Error(String(opt?.cause));
+    if (opt?.cause !== undefined) {
+      this.cause = opt.cause instanceof Error ? opt.cause : new Error(String(opt.cause));
+    }
   }
 }
