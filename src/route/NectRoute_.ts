@@ -48,27 +48,27 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
     private _recover?: Recover,
   ) {}
 
-  use(...middlewares: Middleware<P>[]) {
-    this._middlewares.push(...(middlewares as Middleware[]));
+  setOptions(options: Options) {
+    this._options = { ...this._options, ...options };
+    return this;
+  }
+
+  setRecover(recover: Recover) {
+    this._recover = recover;
+    return this;
+  }
+
+  setCors(cors: CORSOpt) {
+    this._cors = cors;
+    return this;
   }
 
   validate<_P extends Payload>(payload: _P) {
     return new NectRoute(this._routerType, this._routes, payload, this._middlewares, this._options, this._cors, this._recover);
   }
 
-  options(options: Options) {
-    this._options = { ...this._options, ...options };
-    return this;
-  }
-
-  recover(recover: Recover) {
-    this._recover = recover;
-    return this;
-  }
-
-  cors(cors: CORSOpt) {
-    this._cors = cors;
-    return this;
+  use(...middlewares: Middleware<P>[]) {
+    this._middlewares.push(...(middlewares as Middleware[]));
   }
 
   post(...handlers: RouterHandlers<R, P>) {
@@ -108,6 +108,15 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
   }
 
   delete(...handlers: RouterHandlers<R, P>) {
+    this._routes["DELETE"] = {
+      handler: handlers.pop() as Handler,
+      middlewares: [...this._middlewares, ...handlers] as Middleware[],
+      payload: this._payload,
+    };
+    return this.app();
+  }
+
+  options(...handlers: RouterHandlers<R, P>) {
     this._routes["DELETE"] = {
       handler: handlers.pop() as Handler,
       middlewares: [...this._middlewares, ...handlers] as Middleware[],
@@ -291,8 +300,8 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
 export const createAppRouter = ({ cors, ...options }: CreateRouterOptions = {}) => {
   const router = new NectRoute("app");
 
-  if (cors) router.cors(cors);
-  router.options(options);
+  if (cors) router.setCors(cors);
+  router.setOptions(options);
 
   return router;
 };
@@ -300,8 +309,8 @@ export const createAppRouter = ({ cors, ...options }: CreateRouterOptions = {}) 
 export const createPageRouter = ({ cors, ...options }: CreateRouterOptions = {}) => {
   const router = new NectRoute("page");
 
-  if (cors) router.cors(cors);
-  router.options(options);
+  if (cors) router.setCors(cors);
+  router.setOptions(options);
 
   return router;
 };
