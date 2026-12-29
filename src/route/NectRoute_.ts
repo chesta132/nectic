@@ -100,6 +100,7 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
   }
 
   route(method: Uppercase<string>, ...handlers: RouterHandlers<R, P>) {
+    if (this._routes[method]) throw new NectError(`Method ${method} already inserted`);
     this._routes[method] = {
       handler: handlers.pop() as Handler,
       middlewares: [...this._middlewares, ...handlers] as Middleware[],
