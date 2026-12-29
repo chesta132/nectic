@@ -7,34 +7,34 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.js",
-      "default": "./dist/index.mjs",
-      "types": "./dist/index.d.ts"
+      "default": "./dist/index.mjs"
     },
     "./server": {
+      "types": "./dist/server/index.d.ts",
       "import": "./dist/server/index.mjs",
       "require": "./dist/server/index.js",
-      "default": "./dist/server/index.mjs",
-      "types": "./dist/server/index.d.ts"
+      "default": "./dist/server/index.mjs"
     },
     "./route": {
+      "types": "./dist/route/index.d.ts",
       "import": "./dist/route/index.mjs",
       "require": "./dist/route/index.js",
-      "default": "./dist/route/index.mjs",
-      "types": "./dist/route/index.d.ts"
+      "default": "./dist/route/index.mjs"
     },
     "./actions": {
+      "types": "./dist/actions/index.d.ts",
       "import": "./dist/actions/index.mjs",
       "require": "./dist/actions/index.js",
-      "default": "./dist/actions/index.mjs",
-      "types": "./dist/actions/index.d.ts"
+      "default": "./dist/actions/index.mjs"
     },
     "./proxy": {
+      "types": "./dist/proxy/index.d.ts",
       "import": "./dist/proxy/index.mjs",
       "require": "./dist/proxy/index.js",
-      "default": "./dist/proxy/index.mjs",
-      "types": "./dist/proxy/index.d.ts"
+      "default": "./dist/proxy/index.mjs"
     }
   },
   "type": "module",
