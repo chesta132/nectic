@@ -43,10 +43,14 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
     private _routes: Routes = {},
     private _payload: P = {} as P,
     private _middlewares: Middleware[] = [],
-    private _options: Options = { debugMode: process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test" },
+    private _options: Options = {},
     private _cors?: CORSOpt,
     private _recover?: Recover,
-  ) {}
+  ) {
+    if (this._options.debugMode === undefined) {
+      this._options.debugMode = process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
+    }
+  }
 
   setOptions(options: Options) {
     this._options = { ...this._options, ...options };
