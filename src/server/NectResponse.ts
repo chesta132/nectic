@@ -306,7 +306,7 @@ export class NectResponse<TBody = unknown> {
  * ```ts
  * export default function handler(req: NextApiRequest, res: NextApiResponse) {
  *   const nRes = nectResponse(res)
- *   return nRes.ok({ message: 'hello' })
+ *   nRes.json(200, { message: 'hello' })
  * }
  * ```
  */
@@ -320,7 +320,7 @@ export function nectResponse<TBody = unknown>(res: NextApiResponse): NectRespons
  * ```ts
  * export async function GET() {
  *   const nRes = nectResponse<{ message: string }>()
- *   return nRes.ok({ message: 'hello' })
+ *   return nRes.json(200, { message: 'hello' })
  * }
  * ```
  */

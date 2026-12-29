@@ -119,7 +119,7 @@ export class Outcome<SuccessType = unknown> {
   /**
    * Attach an information message to the response metadata.
    * Only appears in the envelope when the final send is a success (`.ok()` / `.respond()`).
-   * Must be called before `.success()` or `.ok()`.
+   * Must be called before the send method.
    *
    * @returns `this` for chaining
    *
@@ -145,7 +145,7 @@ export class Outcome<SuccessType = unknown> {
    *
    * @example
    * ```ts
-   * const users = await db.users.findMany({ take: 11, skip: 0 });
+   * const users = await db.users.findMany({ take: 10, skip: 0 });
    * return outcome.success(users).paginate({ limit: 10, offset: 0 }).ok();
    * // If users.length >= 10 → hasNext: true, nextOffset: 10
    * // If users.length < 10  → hasNext: false, nextOffset: null

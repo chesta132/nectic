@@ -4,15 +4,15 @@ A lightweight, type-safe Next.js utility library for building API routes and ser
 
 ## Features
 
-- 🔀 Works with both **App Router** (`app/api/`) and **Pages Router** (`pages/api/`)
-- ✅ Built-in **Zod validation** for body, params, and query
-- 🔗 **Handler chain** (middleware) support per route/method
-- 🌐 Flexible **CORS** configuration (static, dynamic, per-origin)
-- 💬 Chainable **Reply builder** with consistent JSON envelope
-- ⚡ **Server Actions** support with middleware and validation
-- 🛡️ Unified error recovery via `recover`
-- 🔒 Type-safe request/response via `NectRequest` & `NectResponse`
-- 🔁 **Middleware proxy chain** via `NectProxy` for Next.js middleware
+- Works with both **App Router** (`app/api/`) and **Pages Router** (`pages/api/`)
+- Built-in **Zod validation** for body, params, and query
+- **Handler chain** (middleware) support per route/method
+- Flexible **CORS** configuration (static, dynamic, per-origin)
+- Chainable **Reply builder** with consistent JSON envelope
+- **Server Actions** support with middleware, validation, and recovery
+- Unified error recovery via `recover`
+- Type-safe request/response via `NectRequest` & `NectResponse`
+- **Middleware proxy chain** via `NectProxy` for Next.js proxy (formerly middleware)
 
 ---
 
@@ -35,15 +35,15 @@ npm install nectic zod
 ```ts
 // app/api/user/route.ts
 import { createAppRouter } from "nectic/route";
+import { z } from "zod";
 
-export const { GET, POST } = createAppRouter({
-  GET: async (req, res, ctx) => {
-    return ctx.reply.success({ data: "hello" }).ok();
-  },
-  POST: async (req, res, ctx) => {
-    return ctx.reply.success({ data: ctx.validated.body }).send(201);
-  },
-});
+const router = createAppRouter();
+
+export const GET = router.get((req, res, { reply }) => reply.success("hello").ok());
+
+export const POST = router
+  .validate({ body: z.object({ name: z.string() }) })
+  .post((req, res, { reply, validated }) => reply.success(validated.body).created());
 ```
 
 ### Pages Router
@@ -52,111 +52,113 @@ export const { GET, POST } = createAppRouter({
 // pages/api/user.ts
 import { createPagesRouter } from "nectic/route";
 
-export default createPagesRouter({
-  GET: async (req, res, ctx) => {
-    return ctx.reply.success({ data: "hello" }).ok();
-  },
-});
+const router = createPagesRouter();
+
+router.get((req, res, { reply }) => reply.success("hello").ok());
+
+export default router.page();
 ```
 
 ---
 
 ## Routing
 
-### `createAppRouter(handlers, options?)`
+### `createAppRouter(options?)` / `createPagesRouter(options?)`
 
-Creates named exports for Next.js App Router. Each method key (`GET`, `POST`, etc.) becomes a separate named export.
+Both return a router for a single route file.
 
-```ts
-export const { GET, POST } = createAppRouter({
-  GET: handlerFn,
-  POST: [authMiddleware, handlerFn], // handler chain
-});
-```
+| Option      | Type                                   | Description                                                 |
+| ----------- | -------------------------------------- | ----------------------------------------------------------- |
+| `cors`      | `CORSOpt`                              | See [CORS](#cors)                                           |
+| `recover`   | `(error, req, res) => response`        | See [Error Recovery](#error-recovery)                       |
+| `debugMode` | `boolean`                              | Adds `meta.debug` to errors. On in `development` and `test` |
+| `statusMap` | `{ code: string[]; status: number }[]` | Maps error codes to HTTP statuses for `fail()`              |
 
-### `createPagesRouter(handlers, options?)`
+### Router methods
 
-Creates a default export handler for Next.js Pages Router.
+| Method                                                          | Description                                                              |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `.get()` `.post()` `.put()` `.patch()` `.delete()` `.options()` | Register `(...middlewares, handler)` for a method                        |
+| `.all(...)`                                                     | Handles any method without its own route                                 |
+| `.route(method, ...)`                                           | Registers a custom method, e.g. `"HEAD"`                                 |
+| `.use(...middlewares)`                                          | Adds middlewares to routes registered **after** this call. Not chainable |
+| `.validate(schemas)`                                            | Returns a builder whose routes are validated                             |
+| `.page()`                                                       | Returns the Pages Router handler                                         |
 
-```ts
-export default createPagesRouter({
-  GET: handlerFn,
-  POST: [authMiddleware, handlerFn],
-  FALLBACK: notFoundHandler, // catches unmatched methods
-});
-```
+Each method can only be registered once, otherwise a `NectError` is thrown. Unregistered methods get `405 METHOD_NOT_ALLOWED`.
 
 ---
 
-## Handler Signature
+## Handlers & Middleware
 
-Every handler receives `(req, res, ctx)`:
+Handlers receive `(req, res, ctx)`. Middlewares also get `ctx.next`.
+
+| Context      | Description                                           |
+| ------------ | ----------------------------------------------------- |
+| `reply`      | Reply builder                                         |
+| `validated`  | Validated `body`, `param`, and `query`                |
+| `appContext` | Next.js route context (App Router only)               |
+| `next`       | Runs the next middleware or handler (middleware only) |
 
 ```ts
-async (req, res, ctx) => {
-  const { reply, next, validated } = ctx;
+import { createAppRouter } from "nectic/route";
 
-  // validated.body   → parsed request body
-  // validated.param  → parsed URL params
-  // validated.query  → parsed query string
+const router = createAppRouter();
 
-  return reply.success({ user: validated.body }).ok();
-};
+router.use((req, res, { reply, next }) => {
+  const token = req.getCookie("token");
+  if (!token) return reply.error({ code: "UNAUTHORIZED", message: "Unauthorized" }).fail(401);
+  req.set("token", token);
+  return next();
+});
+
+export const GET = router.get((req, res, { reply }) => reply.success(req.get("token")).ok());
 ```
 
 ---
 
 ## Validation (Zod)
 
-Pass Zod schemas per method in `options`:
-
 ```ts
-import { z } from "zod";
+export const PATCH = router
+  .validate({
+    body: z.object({ name: z.string() }),
+    param: z.object({ id: z.string() }),
+    query: z.object({ page: z.coerce.number().optional() }),
+  })
+  .patch((req, res, { reply, validated }) => {
+    const { name } = validated.body; // typed!
+    return reply.success({ id: validated.param.id, name }).ok();
+  });
 
-export const { POST } = createAppRouter(
-  {
-    POST: async (req, res, ctx) => {
-      const { name } = ctx.validated.body; // typed!
-      return ctx.reply.success({ name }).created();
-    },
-  },
-  {
-    POST: {
-      validator: {
-        body: z.object({ name: z.string() }),
-        param: z.object({ id: z.string() }),
-        query: z.object({ page: z.coerce.number().optional() }),
-      },
-    },
-  },
-);
+// .validate() returns new instance that reference router
+// so this won't work (doesn't validate in patch method)
+//  router.validate(...);
+//  export const PATCH = router.patch(...);
 ```
 
-Validation failures automatically return a `400` with a structured error envelope.
+In the Pages Router, `param` is validated against `req.query`.
+
+Validation failures return `400` with code `BAD_REQUEST`, message `Invalid payload`, and per-field messages in `data.fields`.
 
 ---
 
 ## Reply Builder
 
-The `reply` object provides a fluent API for building responses:
-
 ```ts
-// Success responses
+// Success
 reply.success(data).ok(); // 200
 reply.success(data).created(); // 201
 reply.success(data).send(202); // custom status
 reply.noContent(); // 204
 
-// Error responses
-reply.error({ code: "NOT_FOUND", message: "User not found" }).fail();
-reply.error({ code: "BAD_INPUT", message: "..." }).fail(400);
+// Error: status comes from fail(status), then statusMap, then 500
+reply.error({ code: "NOT_FOUND", message: "User not found" }).fail(404);
 
-// With metadata
+// Metadata, cookies, headers
 reply.info("Profile updated").success(user).ok();
-reply.success(users).paginate({ limit: 10, offset: 0 }).ok();
-
-// Cookies & headers
 reply.setCookies("token", value, { httpOnly: true }).success(user).ok();
+reply.deleteCookies("token").success(null).ok();
 reply.setHeader("X-Custom", "value").success(data).ok();
 
 // Redirect & stream
@@ -166,20 +168,12 @@ reply.stream(readableStream, { contentType: "text/event-stream" });
 
 ### Response Envelope
 
-All JSON responses follow a consistent envelope structure:
-
-```json
+```jsonc
 // Success
-{
-  "data": { ... },
-  "meta": { "status": "SUCCESS" }
-}
+{ "data": { "id": 1 }, "meta": { "status": "SUCCESS" } }
 
 // Error
-{
-  "data": { "code": "NOT_FOUND", "message": "User not found" },
-  "meta": { "status": "ERROR" }
-}
+{ "data": { "code": "NOT_FOUND", "message": "User not found" }, "meta": { "status": "ERROR" } }
 ```
 
 ---
@@ -187,61 +181,52 @@ All JSON responses follow a consistent envelope structure:
 ## CORS
 
 ```ts
-// Allow all origins
-createAppRouter({ GET: handler }, { cors: true });
-
-// Allow a specific origin
-createAppRouter({ GET: handler }, { cors: "https://example.com" });
-
-// Allow multiple origins
-createAppRouter({ GET: handler }, { cors: ["https://a.com", "https://b.com"] });
-
-// Dynamic per-request (async supported)
-createAppRouter(
-  { GET: handler },
-  {
-    cors: (origin) => origin.endsWith(".example.com"),
-  },
-);
-
-// Object config with credentials
-createAppRouter(
-  { GET: handler },
-  {
-    cors: { origin: "https://example.com", allowCredentials: true },
-  },
-);
+createAppRouter({ cors: true }); // reflects any origin
+createAppRouter({ cors: "https://example.com" });
+createAppRouter({ cors: ["https://a.com", "https://b.com"] });
+createAppRouter({ cors: (origin) => !!origin?.endsWith(".example.com") }); // may be async
+createAppRouter({ cors: { origin: "https://example.com", allowCredentials: true, allowHeaders: ["Content-Type"] } });
 ```
+
+Don't combine `cors: true` with `allowCredentials`.
+
+In the App Router you must export `OPTIONS` so preflight requests reach the router:
+
+```ts
+const router = createAppRouter({ cors: true });
+router.use(logger);
+export const GET = router.get((req, res, { reply }) => reply.success("pong").ok());
+export const OPTIONS = GET; // automatic 204, skips middlewares
+```
+
+For a custom preflight handler, register `router.options(...)` before `router.use()`.
 
 ---
 
 ## Error Recovery
 
-Catch unhandled errors globally or per method:
+`recover` catches errors thrown while handling a route. `redirect()` and `notFound()` are passed through to Next.js.
 
 ```ts
-import { Reply } from "nectic/server";
+import { createReply } from "nectic/server";
 
-export const { GET } = createAppRouter(
-  { GET: handler },
-  {
-    recover: (err, req, res) => {
-      return new Reply({ req, res }).error({ code: "SERVER_ERROR", message: "Something went wrong" }).fail(500);
-    },
-  },
-);
+createAppRouter({
+  recover: (error, req, res) => createReply({ req, res }).error({ code: "SERVER_ERROR", message: "Something went wrong" }).fail(500),
+});
 ```
+
+Without it, errors become `500 UNHANDLED_ERROR`.
 
 ---
 
 ## Server Actions
 
-`nectic` also supports Next.js **Server Actions** via `nectic/actions`.
-
 ### Creating an Action
 
 ```ts
 // actions/user.ts
+"use server";
+
 import { createNectAction } from "nectic/actions";
 import { z } from "zod";
 
@@ -250,85 +235,84 @@ export const getUser = createNectAction().handle(({ outcome }, id: string) => {
 });
 
 export const createUser = createNectAction()
-  .option({ debugMode: process.env.NODE_ENV === "development" })
-  .validate([z.object({ name: z.string() })])
+  .validate(z.tuple([z.object({ name: z.string() })]))
   .use(async ({ next, set }) => {
     set("role", "admin");
     return await next();
   })
   .handle(({ outcome, validated: [user], get }) => {
-    const role = get("role");
-    return outcome.success({ ...user, role }).ok();
+    return outcome.success({ ...user, role: get("role") as string }).ok();
   });
 ```
 
-### Calling an Action (Component - SSR/CSR)
+| Builder method           | Description                                      |
+| ------------------------ | ------------------------------------------------ |
+| `.option({ debugMode })` | Toggles `meta.debug` on errors                   |
+| `.validate(z.tuple())`   | Validates the arguments, `.rest()` is supported  |
+| `.use(middleware)`       | Adds a middleware, runs in registration order    |
+| `.recover(fn)`           | Handles thrown errors with `(err, ctx, ...args)` |
+| `.handle(handler)`       | Returns the callable action                      |
+
+Every method except `.handle()` returns a new builder. `createNectAction({ debugMode, recover })` sets the same options up front.
+
+Error field names are based on the argument position, e.g. `0.name`.
+
+### Error Recovery
 
 ```ts
-// New nectAction API
-// returns callable function
-import { nectAction } from "nectic/actions";
-import { useActionState } from "react";
+export const risky = createNectAction()
+  .recover((err, { outcome }) => outcome.debug(err).error({ code: "DB_ERROR", message: "Database error" }).fail())
+  .handle(async ({ outcome }) => outcome.success(await db.query()).ok());
+```
 
-// Safe mode — always returns, check status manually
-const getUser = nectAction(getUserAction);
-const result = await getUser("user-123");
-if (result.meta.status === "ERROR") {
-  console.error(result.data.message);
-} else {
-  console.log(result.data);
-}
+Without it, thrown errors become `UNHANDLED_ERROR`. `redirect()` and `notFound()` are passed through to Next.js.
 
-// Unsafe mode — throws NectOutcomeError on error
-// CSR mode — removes unserializable data
-const [user, getUser, isPending] = useActionState(nectAction(getUserAction, { unsafe: true, fromCSR: true }), DEFAULT_USER);
-// ...
+### Outcome Builder
+
+```ts
+outcome.success(data).ok();
+outcome.error({ code: "NOT_FOUND", message: "User not found" }).fail();
+outcome.info("Updated").success(data).respond();
+outcome.success(users).paginate({ limit: 10, offset: 0 }).ok();
+```
+
+### Calling an Action
+
+```ts
+import { nectAction, isOutcomeError, isNectOutcomeError } from "nectic/actions";
+import { getUser } from "@/actions/user";
+
+// Safe mode: check the status yourself
+const result = await nectAction(getUser)("user-123");
+if (isOutcomeError(result)) console.error(result.data.message);
+else console.log(result.data.id);
+
+// Unsafe mode: throws NectOutcomeError on an error envelope
 try {
-  const result = getUser("user-123");
-  console.log(result.data);
+  const { data } = await nectAction(getUser, { unsafe: true })("user-123");
 } catch (err) {
-  if (err instanceof NectOutcomeError) {
-    console.error(err.data.code);
-  }
+  if (isNectOutcomeError(err)) console.error(err.data.code);
 }
 ```
 
+With `useActionState`, wrap the call because React passes the previous state first:
+
 ```ts
-// Legacy nectAction API
-import { nectAction } from "nectic/actions";
-
-// Safe mode — always returns, check status manually
-const result = await nectAction({ action: getUserAction }, "user-123");
-if (result.meta.status === "ERROR") {
-  console.error(result.data.message);
-} else {
-  console.log(result.data);
-}
-
-// Unsafe mode — throws NectOutcomeError on error
-// CSR mode — removes unserializable data
-try {
-  const result = await nectAction({ action: getUserAction, unsafe: true }, "user-123");
-  console.log(result.data);
-} catch (err) {
-  if (err instanceof NectOutcomeError) {
-    console.error(err.data.code);
-  }
-}
+const [state, dispatch, isPending] = useActionState((_prev: unknown, id: string) => nectAction(getUser)(id), null);
 ```
 
 ---
 
 ## Proxy Middleware
 
-`nectic` provides a composable middleware proxy chain for Next.js middleware via `nectic/proxy`.
+`nectic` provides a composable middleware proxy chain for Next.js proxy (formerly middleware) via `nectic/proxy`.
 
 ### `createNectProxy()`
 
-Creates a new `NectProxy` instance. Register handlers with `.use()` and export the result of `.handle()` as your Next.js middleware.
+Creates a new `NectProxy` instance. Register handlers with `.use()` and export the result of `.handle()` as your Next.js proxy.
 
 ```ts
-// middleware.ts
+// proxy.ts
 import { createNectProxy } from "nectic/proxy";
 
 export default createNectProxy()
@@ -419,13 +403,13 @@ const authProxy: NectProxyFunc = async (req, event, ctx) => {
 
 ## Package Exports
 
-| Import path      | Contents                                                                       |
-| ---------------- | ------------------------------------------------------------------------------ |
-| `nectic`         | `NectError`                                                                    |
-| `nectic/route`   | `createAppRouter`, `createPagesRouter`                                         |
-| `nectic/server`  | `NectRequest`, `NectResponse`, `Reply`, `nectRequest`, `nectResponse`          |
-| `nectic/actions` | `createNectAction`, `nectAction`, `createOutcome`, `NectOutcomeError`          |
-| `nectic/proxy`   | `NectProxy`, `createNectProxy`, `NectProxyFunc`, `Matcher`, `NectProxyContext` |
+| Import path      | Contents                                                                                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nectic`         | `NectError`                                                                                                                                  |
+| `nectic/route`   | `createAppRouter`, `createPagesRouter`, route types                                                                                          |
+| `nectic/server`  | `NectRequest`, `NectResponse`, `Reply`, `nectRequest`, `nectResponse`, `createReply`                                                         |
+| `nectic/actions` | `createNectAction`, `nectAction`, `createOutcome`, `Outcome`, `NectOutcomeError`, `isNectOutcomeError`, `isOutcomeError`, `isOutcomeSuccess` |
+| `nectic/proxy`   | `NectProxy`, `createNectProxy`, `NectProxyFunc`, `Matcher`, `MatcherFunc`, `NectProxyContext`                                                |
 
 ---
 
@@ -440,6 +424,12 @@ pnpm build
 
 # Build in watch mode
 pnpm dev
+
+# Unit tests
+pnpm test
+
+# Integration tests (builds a Next.js fixture)
+pnpm test:integration
 ```
 
 ---

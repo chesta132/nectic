@@ -76,7 +76,10 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
     return this;
   }
 
-  /** Sets Zod schemas for the next route. Returns a new builder that shares the same routes. */
+  /**
+   * Returns a new builder with these Zod schemas. Every route registered on it is validated.
+   * The new builder shares routes and middlewares with this one.
+   */
   validate<_P extends Payload>(payload: _P) {
     return new NectRoute(this._routerType, this._routes, payload, this._middlewares, this._options, this._cors, this._recover);
   }

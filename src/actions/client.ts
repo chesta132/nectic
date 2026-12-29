@@ -5,14 +5,16 @@ import { NectActionFunc, NectActionOption } from "./types";
 /**
  * Wraps a `NectActionFunc` into a reusable callable function with built-in outcome handling.
  *
- * Returns a new function with the same argument signature as the original action,
+ * Returns a new function with the same argument signature as the original action.
+ * Errors returned by the action come back as an envelope. A rejected call
+ * (network failure, `redirect()`, `notFound()`) still rejects.
  *
  * **Unsafe mode** (`unsafe: true`):
  * The wrapped function throws a `NectOutcomeError` if the action returns an error envelope.
  *
  * @returns
- *   - If `unsafe: true` → `(...args: Args) => OutcomeEnvelope<Result, true>` (error path throws instead)
- *   - If `unsafe: false` or omitted → `(...args: Args) => OutcomeEnvelope<Result | ErrorOutcomeType, boolean>`
+ *   - If `unsafe: true` → `(...args: Args) => Promise<OutcomeEnvelope<Result, true>>` (error path throws instead)
+ *   - If `unsafe: false` or omitted → `(...args: Args) => Promise<OutcomeEnvelope<Result | ErrorOutcomeType, boolean>>`
  *
  * @throws {NectOutcomeError} When `unsafe: true` and the action returns an error envelope
  *
@@ -26,9 +28,9 @@ import { NectActionFunc, NectActionOption } from "./types";
  * }
  *
  * // Unsafe mode — throws on error
- * const getUser = nectAction(getUserAction, { unsafe: true });
+ * const getUserUnsafe = nectAction(getUserAction, { unsafe: true });
  * try {
- *   const result = await getUser("user-123");
+ *   const result = await getUserUnsafe("user-123");
  *   console.log(result.data);
  * } catch (err) {
  *   if (err instanceof NectOutcomeError) {

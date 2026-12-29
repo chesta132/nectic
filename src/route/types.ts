@@ -125,6 +125,7 @@ export type IsAppRouter<T extends SupportedRouter> = T extends "app" ? true : fa
 /**
  * Function to control CORS on a per-origin basis.
  * Called on every request with the `Origin` header value as the argument.
+ * The value is `undefined` at runtime when the request has no `Origin` header.
  *
  * @returns A boolean or CORS config object — can be async
  */
@@ -137,18 +138,18 @@ export type CORSFunc = (origin: string) => boolean | CORSObjOpt | Promise<CORSOb
 export type CORSObjOpt = {
   /** Allow credentials (cookies, Authorization header, etc.) */
   allowCredentials?: boolean;
-  /** Allowed `Access-Control-Allow-Origin` value */
+  /** `Access-Control-Allow-Origin` value. Defaults to the request origin, or `*` */
   origin?: string;
-  /** `Access-Control-Allow-Headers` value */
+  /** `Access-Control-Allow-Headers` value. Defaults to the requested headers */
   allowHeaders?: string[];
 };
 
 /**
  * All accepted forms of CORS configuration in NectRoute.
  *
- * - `true` → allow all origins
+ * - `true` → allow all origins (reflects the request origin)
  * - `string` → allow a specific origin
- * - `string[]` → allow a multiple specific origin
+ * - `string[]` → allow multiple specific origins
  * - `CORSFunc` → dynamic per-request evaluation
  * - `CORSObjOpt` → static object config
  */

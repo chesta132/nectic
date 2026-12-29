@@ -25,9 +25,10 @@ import { input as ZodInput, output as ZodOutput, ZodTuple, ZodUnknown } from "zo
  *
  * **Typical usage:**
  * 1. Create a base action with `createNectAction()`
- * 2. Optionally configure via `.option()` (debug mode, Zod validators)
- * 3. Optionally attach middleware via `.use()` (runs before the handler)
- * 4. Finalize with `.handle()` — returns the dispatchable action function
+ * 2. Optionally configure via `.option()` (debug mode)
+ * 3. Optionally validate arguments via `.validate()` and set a fallback via `.recover()`
+ * 4. Optionally attach middleware via `.use()` (runs before the handler)
+ * 5. Finalize with `.handle()` — returns the dispatchable action function
  *
  * @example
  * ```ts
@@ -132,7 +133,7 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
    * Configure options for this action — debug mode.
    * Merges with any existing options and returns a new cloned instance.
    *
-   * @default opt.debugMode = process.env.NODE_ENV === "development"
+   * @default opt.debugMode = process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test"
    * @returns A new `NectAction`
    *
    * @example
@@ -150,7 +151,10 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
   }
 
   /**
-   * Set recover function
+   * Set a fallback for errors thrown by middlewares or the handler.
+   * Next.js errors (`redirect()`, `notFound()`) are rethrown and never reach it.
+   *
+   * @returns A new `NectAction`
    *
    * @example
    * ```ts
@@ -256,9 +260,11 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
  * Creates a fresh `NectAction` builder instance.
  *
  * This is the entry point for defining server actions in Nect.
- * Chain `.option()`, `.use()`, and `.handle()` to build the action.
+ * Chain `.option()`, `.validate()`, `.recover()`, `.use()`, and `.handle()` to build the action.
  *
- * @returns A new `NectAction` instance with no options, middlewares, or handler
+ * @param options.debugMode - Overrides the default debug mode
+ * @param options.recover - Fallback for thrown errors, same as `.recover()`
+ * @returns A new `NectAction` instance with no validator, middlewares, or handler
  *
  * @example
  * ```ts
@@ -268,7 +274,7 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
  *
  * // With validation
  * export const createPost = createNectAction()
- *   .option([z.object({ title: z.string() })])
+ *   .validate(z.tuple([z.object({ title: z.string() })]))
  *   .handle(({ outcome, validated: [post] }) => {
  *     return outcome.success({ id: "new-id", ...post }).ok();
  *   });

@@ -57,7 +57,7 @@ export type OutcomeEnvelope<T, Success extends boolean = boolean> = Success exte
         pagination?: Pagination;
         /** Optional information message set via `.info()` */
         information?: string;
-        /** Raw debug values — only present when `debugMode: true` */
+        /** Never set on success envelopes */
         debug?: any[];
       };
       /** The success response payload */

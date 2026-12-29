@@ -226,9 +226,13 @@ export class NectRequest<TBody = unknown> {
   /**
    * Returns the body as parsed by Next.js or by NectRequest. Fallback to return binary and undefined if empty binary
    *
-   * - Pages (`NextApiRequest`): returns `req.body` synchronously (already parsed by Next.js bodyParser)
-   *   or returns a **Promise** if Next.js bodyParser is false
-   * - App (`NextRequest`): returns a **Promise** that resolves parsing
+   * Always returns a Promise, and the result is cached.
+   *
+   * - Pages (`NextApiRequest`): resolves `req.body` if Next.js bodyParser already parsed it,
+   *   otherwise (`bodyParser: false`) reads and parses the stream
+   * - App (`NextRequest`): parses the request body
+   *
+   * @throws {NectError} If the body can't be parsed
    *
    * Supported headers:
    * - application/json
@@ -407,8 +411,8 @@ export class NectRequest<TBody = unknown> {
  *
  * // App Router
  * export async function GET(req: NextRequest) {
- *   const nReq = nectRequest(req)
- *   const body = await nReq.body<{ name: string }>()
+ *   const nReq = nectRequest<{ name: string }>(req)
+ *   const body = await nReq.body()
  * }
  * ```
  */

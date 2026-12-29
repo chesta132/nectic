@@ -11,7 +11,7 @@ export type ActionContext<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Retu
   /** The `Outcome` builder used to shape and send the action response */
   outcome: Outcome<ReturnType>;
   /**
-   * Array of validated arguments, produced by the Zod schemas declared in `option({ validator })`.
+   * Array of validated arguments, produced by the Zod schemas declared in `.validate()`.
    * Matches positionally with the original action arguments.
    *
    * @example
@@ -60,7 +60,7 @@ export type ActionMiddlewareContext<Args extends ZodTuple = ZodTuple<[], ZodUnkn
    *
    * @example
    * ```ts
-   * const authMw: ActionMiddlewareFunc = async ({ next, set }, token) => {
+   * const authMw: ActionMiddlewareFunc<z.ZodTuple<[z.ZodString]>> = async ({ next, set }, token) => {
    *   const user = await verifyToken(token);
    *   set("user", user);
    *   return await next();
@@ -82,7 +82,7 @@ export type NextFunc = () => PromiseOrValue<any>;
  *
  * @example
  * ```ts
- * const logMw: ActionMiddlewareFunc<[User], { user: User }> = async (
+ * const logMw: ActionMiddlewareFunc<z.ZodTuple<[typeof userSchema]>> = async (
  *   { outcome, validated: [validatedUser], next, set },
  *   rawUser
  * ) => {
@@ -102,7 +102,7 @@ export type ActionMiddlewareFunc<Args extends ZodTuple = ZodTuple<[], ZodUnknown
  *
  * @example
  * ```ts
- * const handler: ActionFunc<[user: User, fromAuth: boolean], [User], { id: string }> = (
+ * const handler: ActionFunc<z.ZodTuple<[typeof userSchema, z.ZodBoolean]>, { id: string }> = (
  *   { outcome, validated: [validUser] },
  *   rawUser,
  *   fromAuth
@@ -122,7 +122,7 @@ export type ActionFunc<
 
 /**
  * Configuration options for a `NectAction` instance.
- * Used with `.option()` to set debug mode and/or attach Zod validators.
+ * Used with `.option()` to set debug mode. Validators are set with `.validate()`.
  *
  * @example
  * ```ts
