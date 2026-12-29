@@ -5,11 +5,8 @@ import { PromiseOrValue } from "../shared.type";
 /**
  * Context object passed to every action handler and middleware.
  * Provides access to the `Outcome` builder, validated args, and a shared key-value store.
- *
- * @template ValidatedArgs - Tuple of validated argument types (inferred from `ActionValidator`)
- * @template ReturnType - The expected success data type of the action
  */
-export type ActionContext<ValidatedArgs extends readonly any[] = readonly unknown[], ReturnType = unknown> = {
+export type ActionContext<Validated extends any[] = [], ReturnType = unknown> = {
   /** The `Outcome` builder used to shape and send the action response */
   outcome: Outcome<ReturnType>;
   /**
@@ -19,14 +16,14 @@ export type ActionContext<ValidatedArgs extends readonly any[] = readonly unknow
    * @example
    * ```ts
    * const action = createNectAction()
-   *   .validate([z.object({ name: z.string() })])
+   *   .validate(z.tuple([z.object({ name: z.string() })]))
    *   .handle(({ outcome, validated }, raw) => {
    *     const [user] = validated; // user is { name: string }
    *     return outcome.success(user).ok();
    *   });
    * ```
    */
-  validated: ValidatedArgs;
+  validated: Validated;
   /**
    * Retrieve a value from the shared context store.
    * Typically set by a middleware via `set()` and consumed by the next handler.
@@ -58,14 +55,8 @@ export type ActionContext<ValidatedArgs extends readonly any[] = readonly unknow
 /**
  * Context passed to middleware — extends `ActionContext` with a `next()` function
  * to advance to the next middleware or the final handler.
- *
- * @template ValidatedArgs - Tuple of validated argument types
- * @template ReturnType - The expected success data type of the action
  */
-export type ActionMiddlewareContext<ValidatedArgs extends readonly any[] = readonly unknown[], ReturnType = unknown> = ActionContext<
-  ValidatedArgs,
-  ReturnType
-> & {
+export type ActionMiddlewareContext<Validated extends any[] = [], ReturnType = unknown> = ActionContext<Validated, ReturnType> & {
   /**
    * Calls the next middleware in the chain, or the final handler if no more middleware remain.
    * Must be awaited to ensure the chain executes correctly.
@@ -92,9 +83,6 @@ export type NextFunc = () => PromiseOrValue<any>;
  * Signature for an action middleware function.
  * Receives the extended middleware context (including `next`) followed by the raw action arguments.
  *
- * @template ValidatedArgs - Tuple of validated argument types
- * @template ReturnType - The expected success data type of the action
- *
  * @example
  * ```ts
  * const logMw: ActionMiddlewareFunc<[User], { user: User }> = async (
@@ -106,9 +94,9 @@ export type NextFunc = () => PromiseOrValue<any>;
  * };
  * ```
  */
-export type ActionMiddlewareFunc<ValidatedArgs extends readonly any[] = readonly unknown[], ReturnType = unknown> = (
-  ctx: ActionMiddlewareContext<ValidatedArgs, ReturnType>,
-  ...args: [...ValidatedArgs, unknown[]]
+export type ActionMiddlewareFunc<Args extends any[] = any[], Validated extends any[] = [], ReturnType = unknown> = (
+  ctx: ActionMiddlewareContext<Validated, ReturnType>,
+  ...args: Args
 ) => PromiseOrValue<OutcomeSendResult<ReturnType>>;
 
 /**
@@ -130,14 +118,10 @@ export type ActionMiddlewareFunc<ValidatedArgs extends readonly any[] = readonly
  * };
  * ```
  */
-export type ActionFunc<
-  ArgsType extends readonly any[] = readonly unknown[],
-  ValidatedArgs extends readonly any[] = readonly unknown[],
-  ReturnType = unknown,
-> =
-  // remove validation is ValidatedArgs prefix of ArgsType
-  // that validation run on .handle()
-  (ctx: ActionContext<ValidatedArgs, ReturnType>, ...args: ArgsType) => PromiseOrValue<OutcomeSendResult<ReturnType>>;
+export type ActionFunc<Args extends any[] = any[], Validated extends any[] = [], ReturnType = unknown> = (
+  ctx: ActionContext<Validated, ReturnType>,
+  ...args: Args
+) => PromiseOrValue<OutcomeSendResult<ReturnType>>;
 
 /**
  * Configuration options for a `NectAction` instance.
@@ -175,14 +159,11 @@ export type ActionOption = {
  * const result = await getUser("user-123");
  * ```
  */
-export type NectActionFunc<Args extends readonly any[] = readonly unknown[], Result = unknown> = (
-  ...args: Args
-) => Promise<OutcomeSendResult<Result>>;
+export type NectActionFunc<Args extends any[] = any[], Result = unknown> = (...args: Args) => Promise<OutcomeSendResult<Result>>;
 
 /**
  * Options for `nectAction()` — the client-side action caller.
  * Wraps a `NectActionFunc` and optionally enables `unsafe` mode.
- *
  */
 export type NectActionOption<Unsafe extends boolean = boolean> = {
   /**
@@ -193,9 +174,9 @@ export type NectActionOption<Unsafe extends boolean = boolean> = {
   unsafe?: Unsafe;
 };
 
-export type RecoverAction<Args extends readonly any[] = readonly unknown[]> = (
+export type RecoverAction<Args extends any[] = any[]> = (
   err: unknown,
-  ctx: ActionContext,
+  ctx: ActionContext<any[]>,
   ...args: Args
 ) => PromiseOrValue<OutcomeSendResult<any>>;
 

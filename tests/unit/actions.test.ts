@@ -6,7 +6,7 @@ import { createNectAction, isNectOutcomeError, nectAction } from "../../src/acti
 describe("actions", () => {
   test("invalid args return BAD_REQUEST", async () => {
     const action = createNectAction()
-      .validate([z.string()])
+      .validate(z.tuple([z.string()]))
       .handle(({ outcome }) => outcome.success("ok").ok());
     const res: any = await nectAction(action)(123 as any);
     expect(res.meta.status).toBe("ERROR");
@@ -65,5 +65,28 @@ describe("actions", () => {
     const result = await nectAction(action)();
     expect(result.data).toMatchObject({ code: "CUSTOM_ERROR", message: "error" });
     expect(result.meta.debug?.[0]).toBe("bug");
+  });
+
+  test("handler can type args without validate()", async () => {
+    const action = createNectAction().handle(({ outcome }, id: string) => outcome.success(id).ok());
+    expect((await nectAction(action)("a")).data).toBe("a");
+  });
+
+  test("rest tuple types and validates args", async () => {
+    const action = createNectAction()
+      .validate(z.tuple([z.string()]).rest(z.number()))
+      .use(async ({ next }) => next())
+      .handle(({ outcome, validated: [id, ...n] }) => outcome.success([id, ...n]).ok());
+    expect((await nectAction(action)("a", 1, 2)).data).toEqual(["a", 1, 2]);
+    // @ts-expect-error wrong arg type
+    expect((await nectAction(action)(1)).meta.status).toBe("ERROR");
+  });
+
+  test("error fields are not relative to the argument", async () => {
+    const action = createNectAction()
+      .validate(z.tuple([z.object({ name: z.string() })]))
+      .handle(({ outcome }) => outcome.success(1).ok());
+    const res: any = await nectAction(action)({ name: 1 } as any);
+    expect(Object.keys(res.data.fields)).toEqual(["0.name"]);
   });
 });

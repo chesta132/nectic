@@ -11,8 +11,8 @@ import {
   NectActionFunc,
   RecoverAction,
 } from "./types";
-import { InferZodTypeInArray, InputZodTypeInArray, IsUnknown } from "../shared.type";
-import { ZodType } from "zod";
+import { IsUnknown } from "../shared.type";
+import { input as ZodInput, output as ZodOutput, ZodTuple, ZodError } from "zod";
 
 /**
  * The core server-side action builder.
@@ -41,7 +41,7 @@ import { ZodType } from "zod";
  * // With Zod validation and middleware
  * export const createUser = createNectAction()
  *   .option({ debugMode: process.env.NODE_ENV === "development" })
- *   .validate([z.object({ name: z.string() })])
+ *   .validate(z.tuple([z.object({ name: z.string() })]))
  *   .use(async ({ next, set, validated: [user] }) => {
  *     set("role", "admin");
  *     return await next();
@@ -52,11 +52,11 @@ import { ZodType } from "zod";
  *   });
  * ```
  */
-export class NectAction<ArgsType extends readonly any[] = readonly unknown[], ValidatedArgs extends any[] = [], ReturnType = unknown> {
-  private middlewares: ActionMiddlewareFunc<ValidatedArgs, ReturnType>[] = [];
-  private handler?: ActionFunc<ArgsType, ValidatedArgs, ReturnType>;
+export class NectAction<Args extends any[] = any[], Validated extends any[] = [], ReturnType = unknown> {
+  private middlewares: ActionMiddlewareFunc<Args, Validated, ReturnType>[] = [];
+  private handler?: ActionFunc<Args, Validated, ReturnType>;
   private opt: ActionOption = { debugMode: process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test" };
-  private validator: ZodType[] = [];
+  private validator?: ZodTuple;
   private _recover?: RecoverAction;
 
   constructor(middlewares?: typeof this.middlewares, handler?: typeof this.handler) {
@@ -64,17 +64,20 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
     this.handler = handler;
   }
 
-  private createContext(args: ArgsType) {
+  private createContext(args: Args) {
     const outcome = new Outcome<ReturnType>({ debugMode: this.opt.debugMode });
-    const result = this.validator.map((validator, idx) => validator.safeParse(args[idx]));
-    const failed = result.find((r) => !r.success);
-    if (failed) {
-      return { outcome, error: zodErrorToReplyError(failed.error) };
+    let validated = [] as unknown[] as Validated;
+    if (this.validator) {
+      const result = this.validator.safeParse(args);
+      if (!result.success) {
+        return { outcome, error: zodErrorToReplyError(result.error) };
+      }
+      validated = result.data as Validated;
     }
     const safe: Record<string, unknown> = {};
-    const ctx: ActionContext<ValidatedArgs, ReturnType> = {
+    const ctx: ActionContext<Validated, ReturnType> = {
       outcome,
-      validated: (result?.map((r) => r.data) ?? []) as unknown as ValidatedArgs,
+      validated,
       get: (name) => safe[name],
       set: (name, value) => (safe[name] = value),
     };
@@ -82,7 +85,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
     let i = 0;
     let handlerExecuted = false;
     const next = async () => {
-      const middleware = this.middlewares[i++] as ActionMiddlewareFunc<ValidatedArgs, ReturnType> | undefined;
+      const middleware = this.middlewares[i++] as ActionMiddlewareFunc<Args, Validated, ReturnType> | undefined;
       if (middleware) {
         return await middleware({ ...ctx, next }, ...(args as any));
       }
@@ -95,7 +98,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
     return { ...ctx, next };
   }
 
-  private dispatch = (async (...args: ArgsType) => {
+  private dispatch = (async (...args: Args) => {
     const ctx = this.createContext(args);
     if (ctx.error) {
       return ctx.outcome
@@ -110,7 +113,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
       if (this._recover) return await this._recover(err, ctx, ...args);
       return ctx.outcome.error({ code: "UNHANDLED_ERROR", message: "Unhandled error" }).debug(err).fail();
     }
-  }) as NectActionFunc<ArgsType, ReturnType>;
+  }) as NectActionFunc<Args, ReturnType>;
 
   /**
    * Returns a shallow clone of this `NectAction` instance.
@@ -121,7 +124,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
   clone() {
     const cloned = new NectAction([...this.middlewares], this.handler);
     cloned.opt = { ...this.opt };
-    cloned.validator = [...this.validator];
+    cloned.validator = this.validator;
     cloned._recover = this._recover;
     return cloned;
   }
@@ -166,23 +169,23 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
   /**
    * Configure arguments validator for this action.
    *
-   * @param validator - Array of Zod schemas to validate the action arguments.
+   * @param validator - A `z.tuple()` schema to validate the action arguments.
    * @returns A new `NectAction`
    *
    * @example
    * ```ts
    * const action = createNectAction()
-   *   .validate([user])
+   *   .validate(z.tuple([user]).rest(z.unknown()))
    *   .handle(({ outcome, validated: [user] }, userArg) => {
    *     // userArg is not validated and clear from caller
    *     return outcome.success(user).ok(); // user is { name: string }
    *   });
    * ```
    */
-  validate<V extends readonly ZodType[]>(validator: readonly [...V]) {
-    const clonned = this.clone() as unknown as NectAction<[...InputZodTypeInArray<V>, ...unknown[]], InferZodTypeInArray<V>, ReturnType>;
-    clonned.validator = validator as any;
-    return clonned;
+  validate<V extends ZodTuple>(validator: V) {
+    const cloned = this.clone() as unknown as NectAction<ZodInput<V>, ZodOutput<V>, ReturnType>;
+    cloned.validator = validator;
+    return cloned;
   }
 
   /**
@@ -209,12 +212,12 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
    *   });
    * ```
    */
-  use<NewReturnType = unknown>(middleware: ActionMiddlewareFunc<ValidatedArgs, NewReturnType>) {
+  use<NewReturnType = unknown>(middleware: ActionMiddlewareFunc<Args, Validated, NewReturnType>) {
     const cloned = this.clone();
     cloned.middlewares.push(middleware as any);
     return cloned as NectAction<
-      ArgsType,
-      ValidatedArgs,
+      Args,
+      Validated,
       // prevent assert to unknown
       IsUnknown<ReturnType> extends true ? NewReturnType : ReturnType | NewReturnType
     >;
@@ -237,17 +240,17 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
    * @example
    * ```ts
    * export const getUser = createNectAction()
-   *   .validate([z.string()])
+   *   .validate(z.tuple([z.string()]))
    *   .handle(({ outcome, validated: [id] }, rawId) => {
    *     if (!id) return outcome.error({ code: "NOT_FOUND", message: "User not found" }).fail();
    *     return outcome.success({ id }).ok();
    *   });
    * ```
    */
-  handle<NewArgsType extends ArgsType = ArgsType, NewReturnType = unknown>(handler: ActionFunc<NewArgsType, ValidatedArgs, NewReturnType>) {
+  handle<NewArgsType extends Args = Args, NewReturnType = unknown>(handler: ActionFunc<NewArgsType, Validated, NewReturnType>) {
     const cloned = this.clone() as unknown as NectAction<
       NewArgsType,
-      ValidatedArgs,
+      Validated,
       // prevent assert to unknown
       IsUnknown<ReturnType> extends true ? NewReturnType : ReturnType | NewReturnType
     >;
