@@ -155,14 +155,10 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
     const method = req.method as Uppercase<string>;
     const route = this._routes[method] || this._routes[this.ALL_METHOD];
 
-    if (method === "OPTIONS") {
-      await this.handleCORS(req, res);
-    }
+    await this.handleCORS(req, res);
 
     if (!route) {
-      if (method === "OPTIONS") {
-        return res.noContent();
-      }
+      if (method === "OPTIONS") return res.noContent();
       return reply.error({ code: "METHOD_NOT_ALLOWED", message: "Method Not Allowed" }).fail(405);
     }
 
