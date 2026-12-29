@@ -107,7 +107,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
       return await ctx.next();
     } catch (err) {
       unstable_rethrow(err); // let redirect()/notFound() reach Next
-      if (this._recover) return await this._recover(err, ...args);
+      if (this._recover) return await this._recover(err, ctx, ...args);
       return ctx.outcome.error({ code: "UNHANDLED_ERROR", message: "Unhandled error" }).debug(err).fail();
     }
   }) as NectActionFunc<ArgsType, ReturnType>;

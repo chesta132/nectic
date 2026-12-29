@@ -195,8 +195,9 @@ export type NectActionOption<Unsafe extends boolean = boolean> = {
 
 export type RecoverAction<Args extends readonly any[] = readonly unknown[]> = (
   err: unknown,
+  ctx: ActionContext,
   ...args: Args
-) => Promise<OutcomeSendResult<any>>;
+) => PromiseOrValue<OutcomeSendResult<any>>;
 
 export type CreateNectActionOption = {
   recover?: RecoverAction;
