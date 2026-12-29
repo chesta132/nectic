@@ -117,7 +117,8 @@ export class Outcome<SuccessType = unknown> {
    */
   error(data: ErrorOutcomeType) {
     this.errorData = data;
-    return this;
+    // an error carries no success type, so it doesn't widen the inferred result
+    return this as unknown as Outcome<never>;
   }
 
   /**
@@ -238,10 +239,10 @@ export class Outcome<SuccessType = unknown> {
    * return outcome.error({ code: "INVALID_AUTH", message: "Invalid token" }).fail();
    * ```
    */
-  fail(): OutcomeSendResult<SuccessType> {
+  fail(): OutcomeSendResult<never> {
     const errorBody = this.errorData;
     if (!errorBody) throw new NectError("Cannot call .fail() — no error set. Call .error() first.");
-    return this._finalizeAndReset(false) as OutcomeSendResult<SuccessType>;
+    return this._finalizeAndReset(false) as OutcomeSendResult<never>;
   }
 }
 

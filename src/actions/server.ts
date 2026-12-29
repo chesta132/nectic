@@ -2,6 +2,7 @@ import { unstable_rethrow } from "next/navigation";
 import { omit } from "../shared";
 import { zodErrorToReplyError } from "../validator/formatZod";
 import { Outcome } from "./outcome";
+import { OutcomeSendResult } from "./outcome/types";
 import {
   ActionContext,
   ActionFunc,
@@ -10,9 +11,11 @@ import {
   CreateNectActionOption,
   NectActionFunc,
   RecoverAction,
+  ActionMiddlewareContext,
+  SuccessData,
 } from "./types";
-import { IsUnknown } from "../shared.type";
-import { input as ZodInput, output as ZodOutput, ZodTuple, ZodError } from "zod";
+import { IsUnknown, PromiseOrValue } from "../shared.type";
+import { input as ZodInput, output as ZodOutput, ZodTuple, ZodUnknown } from "zod";
 
 /**
  * The core server-side action builder.
@@ -52,9 +55,9 @@ import { input as ZodInput, output as ZodOutput, ZodTuple, ZodError } from "zod"
  *   });
  * ```
  */
-export class NectAction<Args extends any[] = any[], Validated extends any[] = [], ReturnType = unknown> {
-  private middlewares: ActionMiddlewareFunc<Args, Validated, ReturnType>[] = [];
-  private handler?: ActionFunc<Args, Validated, ReturnType>;
+export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, ReturnType = unknown> {
+  private middlewares: ActionMiddlewareFunc<Args, ReturnType>[] = [];
+  private handler?: ActionFunc<Args, ReturnType>;
   private opt: ActionOption = { debugMode: process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test" };
   private validator?: ZodTuple;
   private _recover?: RecoverAction;
@@ -64,18 +67,18 @@ export class NectAction<Args extends any[] = any[], Validated extends any[] = []
     this.handler = handler;
   }
 
-  private createContext(args: Args) {
+  private createContext(args: ZodInput<Args>) {
     const outcome = new Outcome<ReturnType>({ debugMode: this.opt.debugMode });
-    let validated = [] as unknown[] as Validated;
+    let validated = [] as ZodOutput<Args>;
     if (this.validator) {
       const result = this.validator.safeParse(args);
       if (!result.success) {
         return { outcome, error: zodErrorToReplyError(result.error) };
       }
-      validated = result.data as Validated;
+      validated = result.data as ZodOutput<Args>;
     }
     const safe: Record<string, unknown> = {};
-    const ctx: ActionContext<Validated, ReturnType> = {
+    const ctx: ActionContext<Args, ReturnType> = {
       outcome,
       validated,
       get: (name) => safe[name],
@@ -85,7 +88,7 @@ export class NectAction<Args extends any[] = any[], Validated extends any[] = []
     let i = 0;
     let handlerExecuted = false;
     const next = async () => {
-      const middleware = this.middlewares[i++] as ActionMiddlewareFunc<Args, Validated, ReturnType> | undefined;
+      const middleware = this.middlewares[i++] as ActionMiddlewareFunc<Args, ReturnType> | undefined;
       if (middleware) {
         return await middleware({ ...ctx, next }, ...(args as any));
       }
@@ -98,7 +101,7 @@ export class NectAction<Args extends any[] = any[], Validated extends any[] = []
     return { ...ctx, next };
   }
 
-  private dispatch = (async (...args: Args) => {
+  private dispatch = (async (...args: ZodInput<Args>) => {
     const ctx = this.createContext(args);
     if (ctx.error) {
       return ctx.outcome
@@ -113,7 +116,7 @@ export class NectAction<Args extends any[] = any[], Validated extends any[] = []
       if (this._recover) return await this._recover(err, ctx, ...args);
       return ctx.outcome.error({ code: "UNHANDLED_ERROR", message: "Unhandled error" }).debug(err).fail();
     }
-  }) as NectActionFunc<Args, ReturnType>;
+  }) as NectActionFunc<ZodInput<Args>, ReturnType>;
 
   /**
    * Returns a shallow clone of this `NectAction` instance.
@@ -183,7 +186,7 @@ export class NectAction<Args extends any[] = any[], Validated extends any[] = []
    * ```
    */
   validate<V extends ZodTuple>(validator: V) {
-    const cloned = this.clone() as unknown as NectAction<ZodInput<V>, ZodOutput<V>, ReturnType>;
+    const cloned = this.clone() as unknown as NectAction<V, ReturnType>;
     cloned.validator = validator;
     return cloned;
   }
@@ -212,15 +215,13 @@ export class NectAction<Args extends any[] = any[], Validated extends any[] = []
    *   });
    * ```
    */
-  use<NewReturnType = unknown>(middleware: ActionMiddlewareFunc<Args, Validated, NewReturnType>) {
+  use<R extends PromiseOrValue<OutcomeSendResult<any>>>(
+    middleware: (ctx: ActionMiddlewareContext<Args, any>, ...args: ZodInput<Args>) => R,
+  ) {
+    type New = SuccessData<Awaited<R>>;
     const cloned = this.clone();
     cloned.middlewares.push(middleware as any);
-    return cloned as NectAction<
-      Args,
-      Validated,
-      // prevent assert to unknown
-      IsUnknown<ReturnType> extends true ? NewReturnType : ReturnType | NewReturnType
-    >;
+    return cloned as unknown as NectAction<Args, IsUnknown<ReturnType> extends true ? New : ReturnType | New>;
   }
 
   /**
@@ -232,10 +233,10 @@ export class NectAction<Args extends any[] = any[], Validated extends any[] = []
    * The handler receives `ActionContext` (without `next`) and the raw action arguments.
    * It must return a result from `outcome.ok()`, `outcome.fail()`, or `outcome.respond()`.
    *
-   * @template NewArgsType - Tuple of raw argument types the action accepts
+   * @template RawArgs - Tuple of raw argument types the handler declares
    * @template NewReturnType - The expected success data type
    * @param handler - The final handler function
-   * @returns A bound async function `(...args: NewArgsType) => Promise<OutcomeSendResult<NewReturnType>>`
+   * @returns A bound async function `(...args) => Promise<OutcomeSendResult<NewReturnType>>`
    *
    * @example
    * ```ts
@@ -247,15 +248,18 @@ export class NectAction<Args extends any[] = any[], Validated extends any[] = []
    *   });
    * ```
    */
-  handle<NewArgsType extends Args = Args, NewReturnType = unknown>(handler: ActionFunc<NewArgsType, Validated, NewReturnType>) {
-    const cloned = this.clone() as unknown as NectAction<
-      NewArgsType,
-      Validated,
-      // prevent assert to unknown
-      IsUnknown<ReturnType> extends true ? NewReturnType : ReturnType | NewReturnType
-    >;
+  handle<R extends PromiseOrValue<OutcomeSendResult<any>>, RawArgs extends ZodInput<Args> = ZodInput<Args>>(
+    handler: (ctx: ActionContext<Args, any>, ...args: RawArgs) => R,
+  ) {
+    type New = SuccessData<Awaited<R>>;
+    // prevent assert to unknown
+    type Result = IsUnknown<ReturnType> extends true ? New : ReturnType | New;
+    // no schema: the handler's annotations type the args, otherwise the schema does
+    type CallArgs = unknown[] extends ZodInput<Args> ? RawArgs : ZodInput<Args>;
+
+    const cloned = this.clone() as unknown as NectAction<Args, Result>;
     cloned.handler = handler as any;
-    return cloned.dispatch.bind(cloned);
+    return cloned.dispatch.bind(cloned) as unknown as NectActionFunc<CallArgs, Result>;
   }
 }
 

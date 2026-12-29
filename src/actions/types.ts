@@ -1,12 +1,13 @@
 import { Outcome } from "./outcome";
 import { OutcomeSendResult } from "./outcome/types";
 import { PromiseOrValue } from "../shared.type";
+import { ZodTuple, ZodUnknown, input as ZodInput, output as ZodOutput } from "zod";
 
 /**
  * Context object passed to every action handler and middleware.
  * Provides access to the `Outcome` builder, validated args, and a shared key-value store.
  */
-export type ActionContext<Validated extends any[] = [], ReturnType = unknown> = {
+export type ActionContext<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, ReturnType = unknown> = {
   /** The `Outcome` builder used to shape and send the action response */
   outcome: Outcome<ReturnType>;
   /**
@@ -23,7 +24,7 @@ export type ActionContext<Validated extends any[] = [], ReturnType = unknown> = 
    *   });
    * ```
    */
-  validated: Validated;
+  validated: ZodOutput<Args>;
   /**
    * Retrieve a value from the shared context store.
    * Typically set by a middleware via `set()` and consumed by the next handler.
@@ -56,7 +57,7 @@ export type ActionContext<Validated extends any[] = [], ReturnType = unknown> = 
  * Context passed to middleware — extends `ActionContext` with a `next()` function
  * to advance to the next middleware or the final handler.
  */
-export type ActionMiddlewareContext<Validated extends any[] = [], ReturnType = unknown> = ActionContext<Validated, ReturnType> & {
+export type ActionMiddlewareContext<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, ReturnType = unknown> = ActionContext<Args, ReturnType> & {
   /**
    * Calls the next middleware in the chain, or the final handler if no more middleware remain.
    * Must be awaited to ensure the chain executes correctly.
@@ -94,18 +95,14 @@ export type NextFunc = () => PromiseOrValue<any>;
  * };
  * ```
  */
-export type ActionMiddlewareFunc<Args extends any[] = any[], Validated extends any[] = [], ReturnType = unknown> = (
-  ctx: ActionMiddlewareContext<Validated, ReturnType>,
-  ...args: Args
+export type ActionMiddlewareFunc<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, ReturnType = unknown> = (
+  ctx: ActionMiddlewareContext<Args, ReturnType>,
+  ...args: ZodInput<Args>
 ) => PromiseOrValue<OutcomeSendResult<ReturnType>>;
 
 /**
  * Signature for the final action handler function.
  * Receives the base context (without `next`) and the raw action arguments.
- *
- * @template ArgsType - Tuple of raw argument types passed when the action is called
- * @template ValidatedArgs - Tuple of validated argument types (from Zod schemas)
- * @template ReturnType - The expected success data type of the action
  *
  * @example
  * ```ts
@@ -118,9 +115,13 @@ export type ActionMiddlewareFunc<Args extends any[] = any[], Validated extends a
  * };
  * ```
  */
-export type ActionFunc<Args extends any[] = any[], Validated extends any[] = [], ReturnType = unknown> = (
-  ctx: ActionContext<Validated, ReturnType>,
-  ...args: Args
+export type ActionFunc<
+  Args extends ZodTuple = ZodTuple<[], ZodUnknown>,
+  ReturnType = unknown,
+  RawArgs extends ZodInput<Args> = ZodInput<Args>,
+> = (
+  ctx: ActionContext<Args, ReturnType>,
+  ...args: RawArgs
 ) => PromiseOrValue<OutcomeSendResult<ReturnType>>;
 
 /**
@@ -174,10 +175,10 @@ export type NectActionOption<Unsafe extends boolean = boolean> = {
   unsafe?: Unsafe;
 };
 
-export type RecoverAction<Args extends any[] = any[]> = (
+export type RecoverAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>> = (
   err: unknown,
-  ctx: ActionContext<any[]>,
-  ...args: Args
+  ctx: ActionContext<Args>,
+  ...args: ZodInput<Args>
 ) => PromiseOrValue<OutcomeSendResult<any>>;
 
 export type CreateNectActionOption = {
@@ -185,3 +186,6 @@ export type CreateNectActionOption = {
   /** @default process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test" */
   debugMode?: boolean;
 };
+
+/** Success data of whatever a handler or middleware returns. `any` (from `next()`) adds nothing. */
+export type SuccessData<R> = 0 extends 1 & R ? never : R extends { meta: { status: "SUCCESS" }; data: infer D } ? D : never;
