@@ -48,4 +48,22 @@ describe("actions", () => {
     const action = createNectAction().handle(() => call());
     await expect(nectAction(action)()).rejects.toHaveProperty("digest");
   });
+
+  test("recover action", async () => {
+    class CustomError extends Error {}
+    const action = createNectAction()
+      .recover((err, { outcome }) =>
+        err instanceof CustomError
+          ? outcome.error({ code: "CUSTOM_ERROR", message: err.message }).fail()
+          : outcome.error({ code: "INVALID", message: "" }).fail(),
+      )
+      .handle(({ outcome }) => {
+        outcome.debug("bug");
+        throw new CustomError("error");
+      });
+
+    const result = await nectAction(action)();
+    expect(result.data).toMatchObject({ code: "CUSTOM_ERROR", message: "error" });
+    expect(result.meta.debug?.[0]).toBe("bug");
+  });
 });
