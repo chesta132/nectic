@@ -163,8 +163,7 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
       if (method === "OPTIONS") {
         return res.noContent();
       }
-      reply.error({ code: "METHOD_NOT_ALLOWED", message: "Method Not Allowed" }).fail(405);
-      return;
+      return reply.error({ code: "METHOD_NOT_ALLOWED", message: "Method Not Allowed" }).fail(405);
     }
 
     try {
