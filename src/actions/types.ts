@@ -197,3 +197,9 @@ export type RecoverAction<Args extends readonly any[] = readonly unknown[]> = (
   err: unknown,
   ...args: Args
 ) => Promise<OutcomeSendResult<any>>;
+
+export type CreateNectActionOption = {
+  recover?: RecoverAction;
+  /** @default process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test" */
+  debugMode?: boolean;
+};

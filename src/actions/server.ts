@@ -2,7 +2,15 @@ import { unstable_rethrow } from "next/navigation";
 import { omit } from "../shared";
 import { zodErrorToReplyError } from "../validator/formatZod";
 import { Outcome } from "./outcome";
-import { ActionContext, ActionFunc, ActionMiddlewareFunc, ActionOption, NectActionFunc, RecoverAction } from "./types";
+import {
+  ActionContext,
+  ActionFunc,
+  ActionMiddlewareFunc,
+  ActionOption,
+  CreateNectActionOption,
+  NectActionFunc,
+  RecoverAction,
+} from "./types";
 import { InferZodTypeInArray, InputZodTypeInArray, IsUnknown } from "../shared.type";
 import { ZodType } from "zod";
 
@@ -47,7 +55,7 @@ import { ZodType } from "zod";
 export class NectAction<ArgsType extends readonly any[] = readonly unknown[], ValidatedArgs extends any[] = [], ReturnType = unknown> {
   private middlewares: ActionMiddlewareFunc<ValidatedArgs, ReturnType>[] = [];
   private handler?: ActionFunc<ArgsType, ValidatedArgs, ReturnType>;
-  private opt: ActionOption = { debugMode: process.env.NODE_ENV === "development" };
+  private opt: ActionOption = { debugMode: process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test" };
   private validator: ZodType[] = [];
   private _recover?: RecoverAction;
 
@@ -269,6 +277,9 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
  *   });
  * ```
  */
-export const createNectAction = () => {
-  return new NectAction();
+export const createNectAction = ({ debugMode, recover }: CreateNectActionOption) => {
+  let action = new NectAction();
+  if (debugMode !== undefined) action = action.option({ debugMode });
+  if (recover) action = action.recover(recover);
+  return action;
 };
