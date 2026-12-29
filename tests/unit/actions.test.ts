@@ -1,7 +1,7 @@
 import { redirect, notFound } from "next/navigation";
-import { describe, expect, test } from "vitest";
+import { describe, expect, expectTypeOf, test } from "vitest";
 import { z } from "zod";
-import { createNectAction, isNectOutcomeError, nectAction } from "../../src/actions";
+import { createNectAction, ErrorOutcomeType, isNectOutcomeError, nectAction } from "nectic/actions";
 
 describe("actions", () => {
   test("invalid args return BAD_REQUEST", async () => {
@@ -88,5 +88,45 @@ describe("actions", () => {
       .handle(({ outcome }) => outcome.success(1).ok());
     const res: any = await nectAction(action)({ name: 1 } as any);
     expect(Object.keys(res.data.fields)).toEqual(["0.name"]);
+  });
+
+  test("conditional return", async () => {
+    const random = Math.random() * 100;
+    const superLucky = random >= 70;
+    const lucky = random >= 50;
+
+    const action = createNectAction()
+      .use(({ outcome, next }) => {
+        if (superLucky) return outcome.success({ fromMiddleware: true, message: "super lucky", superLucky: true }).ok();
+        return next();
+      })
+      .handle(({ outcome }) => {
+        if (lucky) return outcome.success({ fromHandler: true, message: "lucky", lucky: true }).ok();
+        else return outcome.success({ fromHandler: true, message: "unlucky", unlucky: true }).ok();
+      });
+
+    const res = await nectAction(action)();
+    if (superLucky) expect(res.data).toMatchObject({ fromMiddleware: true, message: "super lucky", superLucky: true });
+    else if (lucky) expect(res.data).toMatchObject({ fromHandler: true, message: "lucky", lucky: true });
+    else expect(res.data).toMatchObject({ fromHandler: true, message: "unlucky", unlucky: true });
+
+    expectTypeOf(res.data).toEqualTypeOf<
+      | ErrorOutcomeType
+      | {
+          fromMiddleware: boolean;
+          message: string;
+          superLucky: boolean;
+        }
+      | {
+          fromHandler: boolean;
+          message: string;
+          lucky: boolean;
+        }
+      | {
+          fromHandler: boolean;
+          message: string;
+          unlucky: boolean;
+        }
+    >();
   });
 });
