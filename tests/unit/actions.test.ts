@@ -34,11 +34,6 @@ describe("actions", () => {
     await expect(nectAction(action, { unsafe: true })()).rejects.toSatisfy(isNectOutcomeError);
   });
 
-  test("fromCSR strips unserializable values", async () => {
-    const action = createNectAction().handle(({ outcome }) => outcome.success({ fn: () => {}, n: 1 }).ok());
-    expect((await nectAction(action, { fromCSR: true })()).data).toEqual({ fn: null, n: 1 });
-  });
-
   test("thrown errors become UNHANDLED_ERROR", async () => {
     const action = createNectAction().handle(() => {
       throw new Error("boom");

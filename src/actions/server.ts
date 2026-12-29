@@ -2,10 +2,9 @@ import { unstable_rethrow } from "next/navigation";
 import { omit } from "../shared";
 import { zodErrorToReplyError } from "../validator/formatZod";
 import { Outcome } from "./outcome";
-import { ActionContext, ActionFunc, ActionMiddlewareFunc, ActionOption, NectActionFunc, NectActionFuncInternalArgs } from "./types";
+import { ActionContext, ActionFunc, ActionMiddlewareFunc, ActionOption, NectActionFunc } from "./types";
 import { InferZodTypeInArray, InputZodTypeInArray, IsUnknown } from "../shared.type";
 import { ZodType } from "zod";
-import { excludeUnserializable } from "./helper";
 
 /**
  * The core server-side action builder.
@@ -87,7 +86,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
     return { ...ctx, next };
   }
 
-  private dispatch = (async ({ fromCSR }: NectActionFuncInternalArgs, ...args: ArgsType) => {
+  private dispatch = (async (...args: ArgsType) => {
     const ctx = this.createContext(args);
     if (ctx.error) {
       return ctx.outcome
@@ -96,11 +95,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
         .fail();
     }
     try {
-      const result = await ctx.next();
-      if (fromCSR) {
-        return excludeUnserializable(result);
-      }
-      return result;
+      return await ctx.next();
     } catch (err) {
       unstable_rethrow(err); // let redirect()/notFound() reach Next
       return ctx.outcome.error({ code: "UNHANDLED_ERROR", message: "Unhandled error" }).debug(err).fail();

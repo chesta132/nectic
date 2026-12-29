@@ -160,8 +160,6 @@ export type ActionOption = {
   debugMode?: boolean;
 };
 
-export type NectActionFuncInternalArgs<FromCSR extends boolean = boolean> = { fromCSR: FromCSR };
-
 /**
  * The callable function type returned by `.handle()`.
  * Represents the final dispatchable action — called like a regular async function.
@@ -178,7 +176,6 @@ export type NectActionFuncInternalArgs<FromCSR extends boolean = boolean> = { fr
  * ```
  */
 export type NectActionFunc<Args extends readonly any[] = readonly unknown[], Result = unknown> = (
-  internalArgs: NectActionFuncInternalArgs,
   ...args: Args
 ) => Promise<OutcomeSendResult<Result>>;
 
@@ -187,23 +184,11 @@ export type NectActionFunc<Args extends readonly any[] = readonly unknown[], Res
  * Wraps a `NectActionFunc` and optionally enables `unsafe` mode.
  *
  */
-export type NectActionOption<
-  Args extends any[] = unknown[],
-  Result = unknown,
-  Unsafe extends boolean = boolean,
-  FromCSR extends boolean = boolean,
-> = {
-  /** The action function to invoke */
-  action: NectActionFunc<Args, Result>;
+export type NectActionOption<Unsafe extends boolean = boolean> = {
   /**
    * When `true`, throws a `NectOutcomeError` if the action returns an error envelope.
    * When `false` or omitted, always returns the `OutcomeEnvelope` regardless of status.
    * @default false
    */
   unsafe?: Unsafe;
-  /**
-   * When `true`, NectActions will remove all unserializable.
-   * @default false
-   */
-  fromCSR?: FromCSR;
 };

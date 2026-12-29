@@ -16,19 +16,3 @@ export type InputZodTypeInArray<Z extends readonly ZodType[]> = Z extends [infer
     ? [z.input<First>, ...InferZodTypeInArray<Rest extends ZodType[] ? Rest : []>]
     : []
   : [];
-
-export type ExcludeUnserializable<T> = T extends string | number | boolean | null | undefined
-  ? T
-  : T extends Function
-    ? null
-    : T extends symbol
-      ? null
-      : T extends bigint
-        ? null
-        : T extends readonly [...infer Items]
-          ? { [K in keyof Items]: ExcludeUnserializable<Items[K]> }
-          : T extends Array<infer Item>
-            ? ExcludeUnserializable<Item>[]
-            : T extends object
-              ? { [K in keyof T as ExcludeUnserializable<T[K]> extends never ? never : K]: ExcludeUnserializable<T[K]> }
-              : null;

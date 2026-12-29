@@ -1,4 +1,3 @@
-import { ExcludeUnserializable } from "../shared.type";
 import { NectOutcomeError } from "./error";
 import { ErrorOutcomeType, OutcomeEnvelope } from "./outcome/types";
 import { NectActionFunc, NectActionOption } from "./types";
@@ -14,10 +13,7 @@ import { NectActionFunc, NectActionOption } from "./types";
  * @template Args - Tuple of argument types passed to the action
  * @template Result - The success data type returned by the action
  * @template Unsafe - Determines whether errors throw or are returned in the envelope
- * @template FromCSR - Indicates whether the action is called from a Client-Side Render context
  *
- * @param action - The `NectActionFunc` to wrap
- * @param options - Optional config (e.g. `unsafe`, `fromCSR`) — excludes the `action` key
  * @returns
  *   - If `unsafe: true` → `(...args: Args) => OutcomeEnvelope<Result, true>` (error path throws instead)
  *   - If `unsafe: false` or omitted → `(...args: Args) => OutcomeEnvelope<Result | ErrorOutcomeType, boolean>`
@@ -45,41 +41,33 @@ import { NectActionFunc, NectActionOption } from "./types";
  * }
  * ```
  */
-export function nectAction<
-  Args extends any[] = unknown[],
-  Result = unknown,
-  Unsafe extends boolean = boolean,
-  FromCSR extends boolean = boolean,
->(
+export function nectAction<Args extends any[] = unknown[], Result = unknown, Unsafe extends boolean = boolean>(
   action: NectActionFunc<Args, Result>,
-  options?: Omit<NectActionOption<Args, Result, Unsafe, FromCSR>, "action">,
-): (...args: Args) => ActionReturn<Result, FromCSR, Unsafe> {
-  const { fromCSR, unsafe } = options ?? {};
+  options?: NectActionOption<Unsafe>,
+): (...args: Args) => ActionReturn<Result, Unsafe> {
+  const { unsafe } = options ?? {};
 
   return (...args: Args) => {
     try {
-      return action({ fromCSR: fromCSR || false }, ...args).then((result) => {
+      return action(...args).then((result) => {
         if (result.meta.status === "ERROR" && unsafe) {
           throw new NectOutcomeError(result as OutcomeEnvelope<ErrorOutcomeType, false>);
         }
         return result;
-      }) as ActionReturn<Result, FromCSR, Unsafe>;
+      }) as ActionReturn<Result, Unsafe>;
     } catch (err) {
       if (unsafe) throw err;
       return Promise.resolve({
         meta: { status: "ERROR" },
         data: { code: "UNHANDLED_ERROR", message: "Unhandled error", information: { err } },
-      }) as ActionReturn<Result, FromCSR, Unsafe>;
+      }) as ActionReturn<Result, Unsafe>;
     }
   };
 }
 
 // helper types
-type WrapFromCSR<T, FromCSR> = [FromCSR] extends [true] ? ExcludeUnserializable<T> : T;
-type ActionReturn<Result, FromCSR extends boolean, Unsafe extends boolean> = Promise<
-  [Unsafe] extends [true]
-    ? OutcomeEnvelope<WrapFromCSR<Exclude<Result, ErrorOutcomeType>, FromCSR>, true>
-    : OutcomeEnvelope<WrapFromCSR<Result | ErrorOutcomeType, FromCSR>, boolean>
+type ActionReturn<Result, Unsafe extends boolean> = Promise<
+  [Unsafe] extends [true] ? OutcomeEnvelope<Exclude<Result, ErrorOutcomeType>, true> : OutcomeEnvelope<Result | ErrorOutcomeType, boolean>
 >;
 
 /** Check is `result` error in envelope */
