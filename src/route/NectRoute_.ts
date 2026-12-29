@@ -72,66 +72,31 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
   }
 
   post(...handlers: RouterHandlers<R, P>) {
-    this._routes["POST"] = {
-      handler: handlers.pop() as Handler,
-      middlewares: [...this._middlewares, ...handlers] as Middleware[],
-      payload: this._payload,
-    };
-    return this.app();
+    return this.route("POST", ...handlers);
   }
 
   get(...handlers: RouterHandlers<R, P>) {
-    this._routes["GET"] = {
-      handler: handlers.pop() as Handler,
-      middlewares: [...this._middlewares, ...handlers] as Middleware[],
-      payload: this._payload,
-    };
-    return this.app();
+    return this.route("GET", ...handlers);
   }
 
   patch(...handlers: RouterHandlers<R, P>) {
-    this._routes["PATCH"] = {
-      handler: handlers.pop() as Handler,
-      middlewares: [...this._middlewares, ...handlers] as Middleware[],
-      payload: this._payload,
-    };
-    return this.app();
+    return this.route("PATCH", ...handlers);
   }
 
   put(...handlers: RouterHandlers<R, P>) {
-    this._routes["PUT"] = {
-      handler: handlers.pop() as Handler,
-      middlewares: [...this._middlewares, ...handlers] as Middleware[],
-      payload: this._payload,
-    };
-    return this.app();
+    return this.route("PUT", ...handlers);
   }
 
   delete(...handlers: RouterHandlers<R, P>) {
-    this._routes["DELETE"] = {
-      handler: handlers.pop() as Handler,
-      middlewares: [...this._middlewares, ...handlers] as Middleware[],
-      payload: this._payload,
-    };
-    return this.app();
+    return this.route("DELETE", ...handlers);
   }
 
   options(...handlers: RouterHandlers<R, P>) {
-    this._routes["DELETE"] = {
-      handler: handlers.pop() as Handler,
-      middlewares: [...this._middlewares, ...handlers] as Middleware[],
-      payload: this._payload,
-    };
-    return this.app();
+    return this.route("OPTIONS", ...handlers);
   }
 
   all(...handlers: RouterHandlers<R, P>) {
-    this._routes[this.ALL_METHOD] = {
-      handler: handlers.pop() as Handler,
-      middlewares: [...this._middlewares, ...handlers] as Middleware[],
-      payload: this._payload,
-    };
-    return this.app();
+    return this.route(this.ALL_METHOD, ...handlers);
   }
 
   route(method: Uppercase<string>, ...handlers: RouterHandlers<R, P>) {
