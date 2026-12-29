@@ -277,7 +277,7 @@ export class NectAction<ArgsType extends readonly any[] = readonly unknown[], Va
  *   });
  * ```
  */
-export const createNectAction = ({ debugMode, recover }: CreateNectActionOption) => {
+export const createNectAction = ({ debugMode, recover }: CreateNectActionOption = {}) => {
   let action = new NectAction();
   if (debugMode !== undefined) action = action.option({ debugMode });
   if (recover) action = action.recover(recover);
