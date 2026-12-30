@@ -245,6 +245,8 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = DefaultPay
     const availableMethods = Object.keys(this._routes).filter((method) => method !== this.ALL_METHOD);
     const requested = req.getHeader("access-control-request-method");
     if (this._routes[this.ALL_METHOD] && requested) availableMethods.push(requested);
+    // for export const OPTIONS = GET; in app router
+    if (!this._routes["OPTIONS"] && req.method === "OPTIONS") availableMethods.push("OPTIONS");
 
     setCors(req, res, { availableMethods, ...config });
   }
