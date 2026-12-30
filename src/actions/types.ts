@@ -92,7 +92,7 @@ export type NextFunc = () => PromiseOrValue<OutcomeSendResult<never>>;
  * };
  * ```
  */
-export type ActionMiddlewareFunc<Args extends ZodTuple = ZodTuple<[], null>, ReturnType = unknown> = (
+export type ActionMiddlewareFunc<Args extends ZodTuple = ZodTuple<any[], null>, ReturnType = unknown> = (
   ctx: ActionMiddlewareContext<Args, ReturnType>,
   ...args: ZodInput<Args>
 ) => PromiseOrValue<OutcomeSendResult<ReturnType>>;
