@@ -68,8 +68,10 @@ describe("actions", () => {
   });
 
   test("handler can type args without validate()", async () => {
-    const action = createNectAction().handle(({ outcome }, id: string) => outcome.success(id).ok());
-    expect((await nectAction(action)("a")).data).toBe("a");
+    const action = createNectAction()
+      .validate(z.tuple([z.string()]))
+      .handle(({ outcome }, id, withoutValidate: number) => outcome.success([id, withoutValidate]).ok());
+    expect((await nectAction(action)("a", 123)).data).toEqual(["a", 123]);
   });
 
   test("rest tuple types and validates args", async () => {

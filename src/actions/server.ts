@@ -14,8 +14,8 @@ import {
   ActionMiddlewareContext,
   SuccessData,
 } from "./types";
-import { IsUnknown, PromiseOrValue } from "../shared.type";
-import { input as ZodInput, output as ZodOutput, ZodTuple, ZodUnknown } from "zod";
+import { HasRest, IsUnknown, PromiseOrValue } from "../shared.type";
+import { unknown, input as ZodInput, output as ZodOutput, ZodTuple, ZodUnknown } from "zod";
 
 /**
  * The core server-side action builder.
@@ -68,7 +68,14 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
     const outcome = new Outcome<ReturnType>({ debugMode: this.opt.debugMode });
     let validated = [] as ZodOutput<Args>;
     if (this.validator) {
-      const result = this.validator.safeParse(args);
+      const validatorLen = this.validator.def.items.length;
+      const hasRest = !!this.validator.def.rest;
+      let argsToValidate = args;
+      if (!hasRest && validatorLen < args.length) {
+        argsToValidate = args.slice(0, validatorLen) as ZodInput<Args>;
+      }
+
+      const result = this.validator.safeParse(argsToValidate);
       if (!result.success) {
         return { outcome, error: zodErrorToReplyError(result.error) };
       }
@@ -250,16 +257,20 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
    */
   handle<
     R,
-    RawArgs extends ZodInput<Args> = ZodInput<Args>,
+    // [...ZodInput<Args>, ...unknown[]] so handler can add args without validating
+    RawArgs extends HasRest<ZodInput<Args>> extends true ? ZodInput<Args> : [...ZodInput<Args>, ...unknown[]] = HasRest<
+      ZodInput<Args>
+    > extends true
+      ? ZodInput<Args>
+      : [...ZodInput<Args>, ...unknown[]],
     // type helper so it can automatically set R in inline code
-    /** Do not input this generic */
     FullR extends PromiseOrValue<OutcomeSendResult<R>> = PromiseOrValue<OutcomeSendResult<R>>,
   >(handler: (ctx: ActionContext<Args, R>, ...args: RawArgs) => FullR) {
     type New = SuccessData<Awaited<FullR>>;
     // prevent assert to unknown
     type Result = IsUnknown<ReturnType> extends true ? New : ReturnType | New;
     // no schema: the handler's annotations type the args, otherwise the schema does
-    type CallArgs = unknown[] extends ZodInput<Args> ? RawArgs : ZodInput<Args>;
+    type CallArgs = unknown[] extends ZodInput<Args> ? RawArgs : RawArgs;
 
     const cloned = this.clone() as unknown as NectAction<Args, Result>;
     cloned.handler = handler as any;
