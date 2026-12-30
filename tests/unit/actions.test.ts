@@ -1,7 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { describe, expect, expectTypeOf, test } from "vitest";
-import { z } from "zod";
-import { createNectAction, ErrorOutcomeType, isNectOutcomeError, nectAction } from "nectic/actions";
+import { z, ZodTuple } from "zod";
+import { ActionFunc, createNectAction, ErrorOutcomeType, isNectOutcomeError, nectAction } from "nectic/actions";
 
 describe("actions", () => {
   test("invalid args return BAD_REQUEST", async () => {
@@ -51,16 +51,19 @@ describe("actions", () => {
 
   test("recover action", async () => {
     class CustomError extends Error {}
+    const handler: ActionFunc<ZodTuple<[], null>> = ({ outcome }) => {
+      outcome.debug("bug");
+      throw new CustomError("error");
+    };
+
     const action = createNectAction()
       .recover((err, { outcome }) =>
         err instanceof CustomError
           ? outcome.error({ code: "CUSTOM_ERROR", message: err.message }).fail()
           : outcome.error({ code: "INVALID", message: "" }).fail(),
       )
-      .handle(({ outcome }) => {
-        outcome.debug("bug");
-        throw new CustomError("error");
-      });
+      // @ts-check should valid, no rest args
+      .handle(handler);
 
     const result = await nectAction(action)();
     expect(result.data).toMatchObject({ code: "CUSTOM_ERROR", message: "error" });
@@ -72,6 +75,7 @@ describe("actions", () => {
       .validate(z.tuple([z.string()]))
       .handle(({ outcome }, id, withoutValidate: number) => outcome.success([id, withoutValidate]).ok());
     expect((await nectAction(action)("a", 123)).data).toEqual(["a", 123]);
+    expectTypeOf(action).parameters.toEqualTypeOf<[string, number]>();
   });
 
   test("rest tuple types and validates args", async () => {
@@ -86,8 +90,9 @@ describe("actions", () => {
 
   test("error fields are not relative to the argument", async () => {
     const action = createNectAction()
-      .validate(z.tuple([z.object({ name: z.string() })]))
-      .handle(({ outcome }) => outcome.success(1).ok());
+      .validate(z.tuple([z.object({ name: z.string() })]).rest(z.unknown()))
+      // @ts-expect-error _a should be unknown
+      .handle(({ outcome }, {}, _a: string) => outcome.success(1).ok());
     const res: any = await nectAction(action)({ name: 1 } as any);
     expect(Object.keys(res.data.fields)).toEqual(["0.name"]);
   });
