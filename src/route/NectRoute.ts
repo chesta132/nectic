@@ -22,6 +22,7 @@ import {
   ValidatedPayload,
   CORSObjOpt,
   CORSOpt,
+  DefaultPayload,
 } from "./types";
 import { createReply, NectRequest, nectResponse, NectResponse } from "../server";
 import { setCors } from "./helper";
@@ -39,7 +40,7 @@ type RouterHandlers<R extends SupportedRouter, P extends Payload> =
     : [...middleware: PagesMiddleware<P>[], handler: PagesHandler<P>];
 
 /** Router for a single route file. Each method can only be registered once. */
-export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
+export class NectRoute<R extends SupportedRouter, P extends Payload = DefaultPayload> {
   private readonly ALL_METHOD = "ALL" as const;
 
   /**
@@ -174,7 +175,7 @@ export class NectRoute<R extends SupportedRouter, P extends Payload = Payload> {
           .fail(400);
       }
 
-      const context = this.createContext(req, res, { handler, middlewares, validated, appContext });
+      const context = this.createContext(req, res, { handler: handler as Handler<P>, middlewares, validated, appContext });
       return await Promise.resolve(context());
     } catch (err) {
       unstable_rethrow(err); // let redirect()/notFound() reach Next

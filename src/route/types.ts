@@ -1,4 +1,4 @@
-import { ZodObject, ZodType, output as ZodOutput, input as ZodInput } from "zod";
+import { ZodObject, ZodType, output as ZodOutput, input as ZodInput, ZodAny } from "zod";
 import { NectRequest, NectResponse, NectSendResult, Reply } from "../server";
 import { PromiseOrValue } from "../shared.type";
 import { NextRequest, NextResponse } from "next/server";
@@ -37,17 +37,17 @@ export type AppMiddlewareContext<P extends Payload, Res = any> = AppHandlerConte
 
 // Handlers ────────────────────────────────────────────────────────────────────
 
-export type Handler<P extends Payload = Payload, Res = any> = (
+export type Handler<P extends Payload = DefaultPayload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
   res: NectResponse<Res>,
   ctx: HandlerContext<P, Res>,
 ) => PromiseOrValue<AnyRouterResponse>;
-export type PagesHandler<P extends Payload = Payload, Res = any> = (
+export type PagesHandler<P extends Payload = DefaultPayload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
   res: NectResponse<Res>,
   ctx: HandlerContext<P, Res>,
 ) => PromiseOrValue<PagesRouterResponse>;
-export type AppHandler<P extends Payload = Payload, Res = any> = (
+export type AppHandler<P extends Payload = DefaultPayload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
   res: NectResponse<Res>,
   ctx: HandlerContext<P, Res>,
@@ -56,17 +56,17 @@ export type AppHandler<P extends Payload = Payload, Res = any> = (
 // Middlewares ────────────────────────────────────────────────────────────────────
 
 export type Next = () => PromiseOrValue<AnyRouterResponse>;
-export type Middleware<P extends Payload = Payload, Res = any> = (
+export type Middleware<P extends Payload = DefaultPayload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
   res: NectResponse<Res>,
   ctx: MiddlewareContext<P, Res>,
 ) => PromiseOrValue<AnyRouterResponse>;
-export type PagesMiddleware<P extends Payload = Payload, Res = any> = (
+export type PagesMiddleware<P extends Payload = DefaultPayload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
   res: NectResponse<Res>,
   ctx: PagesMiddlewareContext<P, Res>,
 ) => PromiseOrValue<PagesRouterResponse>;
-export type AppMiddleware<P extends Payload = Payload, Res = any> = (
+export type AppMiddleware<P extends Payload = DefaultPayload, Res = any> = (
   req: NectRequest<RawPayload<P>["body"]>,
   res: NectResponse<Res>,
   ctx: AppMiddlewareContext<P, Res>,
@@ -98,6 +98,11 @@ export type Payload = {
   query?: ZodObject;
   param?: ZodObject;
 };
+export interface DefaultPayload extends Payload {
+  body: ZodAny;
+  query: ZodObject<any>;
+  param: ZodObject<any>;
+}
 
 export type RawPayload<T extends Payload> = {
   [K in keyof T]: T[K] extends ZodType ? ZodInput<T[K]> : never;
