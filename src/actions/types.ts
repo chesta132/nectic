@@ -7,7 +7,7 @@ import { ZodTuple, ZodUnknown, input as ZodInput, output as ZodOutput } from "zo
  * Context object passed to every action handler and middleware.
  * Provides access to the `Outcome` builder, validated args, and a shared key-value store.
  */
-export type ActionContext<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, ReturnType = unknown> = {
+export type ActionContext<Args extends ZodTuple = ZodTuple<[], null>, ReturnType = unknown> = {
   /** The `Outcome` builder used to shape and send the action response */
   outcome: Outcome<ReturnType>;
   /**
@@ -53,10 +53,7 @@ export type ActionContext<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Retu
  * Context passed to middleware — extends `ActionContext` with a `next()` function
  * to advance to the next middleware or the final handler.
  */
-export type ActionMiddlewareContext<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, ReturnType = unknown> = ActionContext<
-  Args,
-  ReturnType
-> & {
+export type ActionMiddlewareContext<Args extends ZodTuple = ZodTuple<[], null>, ReturnType = unknown> = ActionContext<Args, ReturnType> & {
   /**
    * Calls the next middleware in the chain, or the final handler if no more middleware remain.
    * Must be awaited to ensure the chain executes correctly.
@@ -95,7 +92,7 @@ export type NextFunc = () => PromiseOrValue<OutcomeSendResult<never>>;
  * };
  * ```
  */
-export type ActionMiddlewareFunc<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, ReturnType = unknown> = (
+export type ActionMiddlewareFunc<Args extends ZodTuple = ZodTuple<[], null>, ReturnType = unknown> = (
   ctx: ActionMiddlewareContext<Args, ReturnType>,
   ...args: ZodInput<Args>
 ) => PromiseOrValue<OutcomeSendResult<ReturnType>>;
@@ -116,7 +113,7 @@ export type ActionMiddlewareFunc<Args extends ZodTuple = ZodTuple<[], ZodUnknown
  * ```
  */
 export type ActionFunc<
-  Args extends ZodTuple = ZodTuple<[], ZodUnknown>,
+  Args extends ZodTuple = ZodTuple<[], null>,
   ReturnType = unknown,
   RawArgs extends ZodInput<Args> = ZodInput<Args>,
 > = (ctx: ActionContext<Args, ReturnType>, ...args: RawArgs) => PromiseOrValue<OutcomeSendResult<ReturnType>>;
@@ -167,7 +164,7 @@ export type NectActionOption<Unsafe extends boolean = boolean> = {
   unsafe?: Unsafe;
 };
 
-export type RecoverAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>> = (
+export type RecoverAction<Args extends ZodTuple = ZodTuple<[], null>> = (
   err: unknown,
   ctx: ActionContext<Args>,
   ...args: ZodInput<Args>

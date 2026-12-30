@@ -14,7 +14,7 @@ import {
   ActionMiddlewareContext,
   SuccessData,
 } from "./types";
-import { HasRest, IsUnknown, PromiseOrValue } from "../shared.type";
+import { Accepts, ExcludeRest, ExtractRestType, HasRest, IsUnknown, PromiseOrValue } from "../shared.type";
 import { unknown, input as ZodInput, output as ZodOutput, ZodTuple, ZodUnknown } from "zod";
 
 /**
@@ -52,12 +52,12 @@ import { unknown, input as ZodInput, output as ZodOutput, ZodTuple, ZodUnknown }
  *   });
  * ```
  */
-export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, ReturnType = unknown> {
+export class NectAction<Args extends ZodTuple = ZodTuple<[], null>, ReturnType = unknown> {
   private middlewares: ActionMiddlewareFunc<Args, ReturnType>[] = [];
   private handler?: ActionFunc<Args, ReturnType>;
   private opt: ActionOption = { debugMode: process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test" };
   private validator?: ZodTuple;
-  private _recover?: RecoverAction;
+  private _recover?: RecoverAction<Args>;
 
   constructor(middlewares?: typeof this.middlewares, handler?: typeof this.handler) {
     this.middlewares = middlewares ?? [];
@@ -169,7 +169,7 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
    *   .recover(globalRecover);
    * ```
    */
-  recover(recover: RecoverAction) {
+  recover(recover: RecoverAction<Args>) {
     const cloned = this.clone();
     cloned._recover = recover;
     return cloned;
@@ -243,6 +243,8 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
    * It must return a result from `outcome.ok()`, `outcome.fail()`, or `outcome.respond()`.
    *
    * @template FullR Do not input this generic
+   * @template RawArgs You have to put `.rest(z.unknown())` in validate if you want to set rest type is unknwon
+   * because `RawArgs` unknown rest is filtered
    * @returns A bound async function `(...args) => Promise<OutcomeSendResult<NewReturnType>>`
    *
    * @example
@@ -265,16 +267,26 @@ export class NectAction<Args extends ZodTuple = ZodTuple<[], ZodUnknown>, Return
       : [...ZodInput<Args>, ...unknown[]],
     // type helper so it can automatically set R in inline code
     FullR extends PromiseOrValue<OutcomeSendResult<R>> = PromiseOrValue<OutcomeSendResult<R>>,
-  >(handler: (ctx: ActionContext<Args, R>, ...args: RawArgs) => FullR) {
+  >(
+    handler: ((ctx: ActionContext<Args, R>, ...args: RawArgs) => FullR) &
+      (unknown[] extends ZodInput<Args> ? unknown : Accepts<RawArgs, ZodInput<Args>> extends true ? unknown : never),
+  ) {
     type New = SuccessData<Awaited<FullR>>;
     // prevent assert to unknown
     type Result = IsUnknown<ReturnType> extends true ? New : ReturnType | New;
     // no schema: the handler's annotations type the args, otherwise the schema does
-    type CallArgs = unknown[] extends ZodInput<Args> ? RawArgs : RawArgs;
+    type CallArgs =
+      HasRest<ZodInput<Args>> extends true
+        ? ZodInput<Args>
+        : IsUnknown<ExtractRestType<RawArgs>> extends false
+          ? RawArgs
+          : ExcludeRest<RawArgs> extends ZodInput<Args>
+            ? ZodInput<Args>
+            : ExcludeRest<RawArgs>;
 
     const cloned = this.clone() as unknown as NectAction<Args, Result>;
     cloned.handler = handler as any;
-    return cloned.dispatch.bind(cloned) as unknown as NectActionFunc<CallArgs, Result>;
+    return cloned.dispatch.bind(cloned) as unknown as NectActionFunc<Extract<CallArgs, any[]>, Result>;
   }
 }
 
